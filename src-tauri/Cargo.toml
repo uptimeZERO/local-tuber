@@ -1,6 +1,6 @@
 [package]
 name = "local-tuber"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 
 [build-dependencies]
@@ -17,6 +17,7 @@ tokio-stream = { version = "0.1", features = ["sync"] }
 include_dir = "0.7"
 mime_guess = "2"
 cpal = "0.17"
+crossbeam-channel = "0.5"
 tungstenite = "0.28"
 sha2 = "0.10"
 base64 = "0.22"

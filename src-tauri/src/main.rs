@@ -79,8 +79,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             status,
             audio::audio_action,
-            audio::audio_state,
-            audio::level
+            audio::audio_state
         ])
         .run(tauri::generate_context!())
         .expect("Could not start Local Tuber");

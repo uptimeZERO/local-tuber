@@ -7,13 +7,13 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.2.0**
+**Windows x64 preview · 0.2.1**
 
 The cat opens its mouth when you speak and returns to idle during pauses. Use a physical microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source. The preview includes the two poses shown above.
 
 ## Get started
 
-1. Run `Local Tuber_0.2.0_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.2.1_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. When you see **Server online**, select **Copy overlay URL**.
 4. In your streaming software, add a browser source and paste the URL. In OBS Studio, choose **Sources → + → Browser** and leave **Local file** unchecked.

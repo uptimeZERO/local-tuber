@@ -65,18 +65,12 @@ function Meter({ limits, active }: { limits: Thresholds; active: boolean }) {
       return;
     }
     let done = false;
-    let timer: number;
-    async function poll() {
-      const db = await invoke<number>("level").catch(() => -120);
-      if (!done) {
-        set(db);
-        timer = window.setTimeout(poll, 60);
-      }
-    }
-    void poll();
+    const subscription = listen<number>("meter", (event) => {
+      if (!done) set(event.payload);
+    });
     return () => {
       done = true;
-      clearTimeout(timer);
+      void subscription.then((unlisten) => unlisten()).catch(() => {});
     };
   }, [active]);
   return (

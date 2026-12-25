@@ -3,14 +3,41 @@ use cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},
     FromSample, Sample, SampleFormat as F,
 };
+use crossbeam_channel::{bounded, Receiver, Sender, TrySendError};
 use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
-use tokio::sync::mpsc;
+
+type Level = (Instant, f32);
+const MAX_AGE: Duration = Duration::from_millis(60);
+
+// Keep a short burst of peaks, but never let a stalled worker displace fresh speech.
+struct Producer {
+    tx: Sender<Level>,
+    oldest: Receiver<Level>,
+}
+impl Producer {
+    fn new() -> (Self, Receiver<Level>) {
+        let (tx, levels) = bounded(8);
+        (
+            Self {
+                tx,
+                oldest: levels.clone(),
+            },
+            levels,
+        )
+    }
+    fn push(&self, sample: Level) {
+        if let Err(TrySendError::Full(value)) = self.tx.try_send(sample) {
+            let _ = self.oldest.try_recv();
+            let _ = self.tx.try_send(value);
+        }
+    }
+}
 
 fn devices() -> Result<impl Iterator<Item = (Input, cpal::Device)>, &'static str> {
     let list = cpal::default_host()
@@ -64,7 +91,7 @@ fn converter(format: F) -> Option<Convert> {
 
 pub struct Mic<S = cpal::Stream> {
     _stream: S,
-    levels: mpsc::Receiver<(Instant, f32)>,
+    levels: Receiver<Level>,
     failed: Arc<AtomicBool>,
     last: Instant,
 }
@@ -73,14 +100,22 @@ impl<S> Mic<S> {
         while self.levels.try_recv().is_ok() {}
     }
     pub fn poll(&mut self) -> Result<Option<(Instant, f32)>, &'static str> {
-        let sample = self.levels.try_recv().ok();
+        // A callback wakes this wait immediately. The timeout only bounds how long
+        // an otherwise silent device can delay commands and the watchdog.
+        let sample = match self.levels.recv_timeout(Duration::from_millis(10)) {
+            Ok(sample) => Some(sample),
+            Err(crossbeam_channel::RecvTimeoutError::Timeout) => None,
+            Err(crossbeam_channel::RecvTimeoutError::Disconnected) => {
+                return Err("Microphone disconnected. Reconnect it and retry.");
+            }
+        };
         if let Some((at, _)) = sample {
             self.last = at
         }
         if self.failed.load(Ordering::Acquire) || self.last.elapsed().as_secs() >= 2 {
             return Err("Microphone stopped. Check the device and system permissions, then retry.");
         }
-        Ok(sample)
+        Ok(sample.filter(|(at, _)| at.elapsed() < MAX_AGE))
     }
 }
 impl Mic {
@@ -94,7 +129,7 @@ impl Mic {
         let read = converter(config.sample_format())
             .ok_or("Unsupported sample format. Choose another input.")?;
         // A fresh queue belongs to this stream only. A slow reader cannot block capture.
-        let (tx, levels) = mpsc::channel(32);
+        let (producer, levels) = Producer::new();
         let failed = Arc::new(AtomicBool::new(false));
         let flag = failed.clone();
         let stream = device.build_input_stream_raw(
@@ -102,7 +137,7 @@ impl Mic {
             config.sample_format(),
             move |data, _| {
                 if let Some(level) = read(data) {
-                    let _ = tx.try_send((Instant::now(), level));
+                    producer.push((Instant::now(), level));
                 }
             },
             move |_| flag.store(true, Ordering::Release),
@@ -127,7 +162,7 @@ mod tests {
     use super::*;
     #[test]
     fn mute_discards_queued_levels_and_device_loss_wins_over_samples() {
-        let (tx, levels) = mpsc::channel(2);
+        let (tx, levels) = bounded(2);
         let failed = Arc::new(AtomicBool::new(false));
         let mut mic = Mic {
             _stream: (),
@@ -143,6 +178,25 @@ mod tests {
         assert!(mic.poll().is_err());
         drop(mic);
         assert!(tx.try_send((Instant::now(), 1.)).is_err());
+    }
+    #[test]
+    fn backlog_keeps_newest_and_skips_stale_peaks() {
+        let (producer, levels) = Producer::new();
+        let old = Instant::now() - Duration::from_millis(300);
+        for _ in 0..100 {
+            producer.push((old, 1.))
+        }
+        producer.push((Instant::now(), 0.25));
+        let mut mic = Mic {
+            _stream: (),
+            levels,
+            failed: Arc::new(AtomicBool::new(false)),
+            last: Instant::now(),
+        };
+        while mic.levels.len() > 1 {
+            assert!(mic.poll().unwrap().is_none())
+        }
+        assert_eq!(mic.poll().unwrap().unwrap().1, 0.25);
     }
     #[test]
     fn sample_formats() {
@@ -166,14 +220,20 @@ fn live_input() {
     assert_eq!(matching.len(), 1);
     let mut capture = Mic::open(&matching[0].id).unwrap();
     let now = Instant::now();
-    let mut count = 0;
+    let mut ages = Vec::new();
     while now.elapsed().as_secs() < 1 {
-        if let Some((_, v)) = capture.poll().unwrap() {
+        if let Some((at, v)) = capture.poll().unwrap() {
             assert!((0.0..=1.0).contains(&v));
-            count += 1
+            ages.push(at.elapsed().as_micros());
         }
-        std::thread::sleep(std::time::Duration::from_millis(2));
     }
-    assert!(count > 1);
-    println!("Received {count} peak windows");
+    ages.sort_unstable();
+    let n = ages.len();
+    assert!(n > 1);
+    println!(
+        "{n} windows, callback-to-worker delay in microseconds: median {}, p95 {}, max {}",
+        ages[n / 2],
+        ages[n * 95 / 100],
+        ages[n - 1]
+    );
 }

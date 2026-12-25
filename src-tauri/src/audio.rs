@@ -105,7 +105,6 @@ pub enum Action {
 pub struct Audio {
     tx: mpsc::Sender<Action>,
     panel: Mutex<Panel>,
-    level: Mutex<f32>,
 }
 #[tauri::command]
 pub fn audio_action(state: State<Audio>, action: Action) -> Result<(), String> {
@@ -118,11 +117,6 @@ pub fn audio_action(state: State<Audio>, action: Action) -> Result<(), String> {
 pub fn audio_state(state: State<Audio>) -> Panel {
     state.panel.lock().unwrap().clone()
 }
-#[tauri::command]
-pub fn level(state: State<Audio>) -> f32 {
-    *state.level.lock().unwrap()
-}
-
 enum Source {
     Direct(mic::Mic),
     Obs(Box<obs::Obs>),
@@ -421,7 +415,6 @@ pub fn launch(app: &tauri::App, feed: Feed) -> tauri::Result<()> {
     app.manage(Audio {
         tx,
         panel: Mutex::new(panel.clone()),
-        level: Mutex::new(FLOOR),
     });
     let handle = app.handle().clone();
     std::thread::spawn(move || {
@@ -445,17 +438,30 @@ pub fn launch(app: &tauri::App, feed: Feed) -> tauri::Result<()> {
             w.start()
         }
         let state = handle.state::<Audio>();
+        let mut meter_at = Instant::now();
+        let mut peak = FLOOR;
         loop {
-            *state.level.lock().unwrap() = w.db;
             let mut panel = state.panel.lock().unwrap();
+            let onset = w.panel.speaking && !panel.speaking;
             if *panel != w.panel {
                 panel.clone_from(&w.panel);
                 let _ = handle.emit_to("main", "audio", &w.panel);
             }
             drop(panel);
+            // Preserve brief peaks between frames. Speaking edges go out immediately.
+            if w.panel.active && !w.panel.muted {
+                peak = peak.max(w.db);
+                if onset || meter_at.elapsed() >= Duration::from_millis(16) {
+                    let _ = handle.emit_to("main", "meter", peak);
+                    meter_at = Instant::now();
+                    peak = FLOOR;
+                }
+            } else {
+                peak = FLOOR;
+            }
             let delay = match w.source {
-                Some(Source::Obs(_)) => 0,
-                Some(Source::Direct(_)) => 4,
+                // Both sources block on input with a short timeout in step().
+                Some(_) => 0,
                 None => 80,
             };
             match rx.recv_timeout(Duration::from_millis(delay)) {
