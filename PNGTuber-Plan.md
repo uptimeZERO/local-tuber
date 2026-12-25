@@ -77,12 +77,14 @@ Use a small async Rust HTTP server such as Axum on Tauri's async runtime. No Nod
 
 ### 3. Build the panel, media library and presets
 
-- [ ] Use one resizable window. Put connection status and Copy overlay URL at the top, a large checkerboard preview beside grouped controls, and the meter next to threshold controls. Provide keyboard access, numeric inputs alongside sliders, reset buttons and clear validation.
-- [ ] Provide independent idle and speaking slots with native file pickers, thumbnails, replace and clear. Support PNG, animated GIF, WebP and muted looping WebM. Validate actual media and handle unsupported codecs or alpha explicitly. Test both the OS webview and OBS Chromium. If decoding fails, preserve the last working asset and show which renderer failed where detectable.
-- [ ] Keep assets aligned using a shared transparent canvas, contain scaling and bottom-centre anchoring. Preload both states. Use muted autoplay, loop and playsInline for video. Never route media audio into OBS. Keep visual errors in the panel. Show idle when speaking media is missing, and transparency when neither is usable.
-- [ ] Add named presets with create, duplicate, rename, switch and delete. Store assets, detector and effects per preset. Keep the active audio mode, direct capture preference, device selection, OBS connection and input, and overlay port global. Apply edits live, debounce disk writes and flush on exit. Restore the active preset. Avoid deleting media still referenced by another preset.
+- [x] Use one resizable window. Put connection status and Copy overlay URL at the top, a large checkerboard preview beside grouped controls, and the meter next to threshold controls. Provide keyboard access, numeric inputs alongside sliders, reset buttons and clear validation.
+- [x] Provide independent idle and speaking slots with native file pickers, thumbnails, replace and clear. Support PNG, animated GIF, WebP and muted looping WebM. Validate actual media and handle unsupported codecs or alpha explicitly. Test both the OS webview and OBS Chromium. If decoding fails, preserve the last working asset and show which renderer failed where detectable.
+- [x] Keep assets aligned using a shared transparent canvas, contain scaling and bottom-centre anchoring. Preload both states. Use muted autoplay, loop and playsInline for video. Never route media audio into OBS. Keep visual errors in the panel. Show idle when speaking media is missing, and transparency when neither is usable.
+- [x] Add named presets with create, duplicate, rename, switch and delete. Store assets, detector and effects per preset. Keep the active audio mode, direct capture preference, device selection, OBS connection and input, and overlay port global. Apply edits live, debounce disk writes and flush on exit. Restore the active preset. Avoid deleting media still referenced by another preset.
 
 **Pass when** edited settings update the source without a refresh, closing and relaunching restores the same look, moving original files is harmless, and switching presets never flashes a white rectangle.
+
+**Windows verification, 0.3.0.** Used the native picker for PNG, animated GIF, animated WebP and transparent VP9 WebM. A malformed PNG left the current pose intact. Verified transparent video over a coloured layer in isolated OBS, live switching, shared artwork, threshold isolation and restoration after moving originals. Verified port conflict recovery and a partial video response. Additional effects belong to milestone 4. macOS and Linux playback and transparent video on other streaming clients remain unverified.
 
 ### 4. Add animation controls
 

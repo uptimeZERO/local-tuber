@@ -15,23 +15,25 @@ use std::convert::Infallible;
 use tokio::sync::watch;
 use tokio_stream::{wrappers::WatchStream, StreamExt};
 
+#[cfg(test)]
 pub const HOST: &str = "127.0.0.1:17831";
 static BUNDLE: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../overlay-dist");
 
-#[derive(Clone, Copy, Default, Serialize)]
+#[derive(Clone, Default, Serialize)]
 pub struct Snapshot {
+    pub art: crate::library::Art,
     pub speaking: bool,
     pub revision: u64,
 }
 
 pub type Feed = watch::Sender<Snapshot>;
 
-async fn guard(req: Request, next: Next) -> Response {
+async fn guard(State(host): State<String>, req: Request, next: Next) -> Response {
     let headers = req.headers();
-    if headers.get(header::HOST).is_none_or(|h| h != HOST)
+    if headers.get(header::HOST).is_none_or(|h| h != host.as_str())
         || headers
             .get(header::ORIGIN)
-            .is_some_and(|h| h != format!("http://{HOST}").as_str())
+            .is_some_and(|h| h != format!("http://{host}").as_str())
         || headers
             .get("sec-fetch-site")
             .is_some_and(|h| h == "cross-site" || h == "same-site")
@@ -78,15 +80,34 @@ async fn events(State(feed): State<Feed>) -> impl IntoResponse {
     Sse::new(stream).keep_alive(KeepAlive::default())
 }
 
-pub fn router(feed: Feed) -> Router {
+pub fn router(feed: Feed, library: crate::library::Library) -> Router {
+    let host = format!("127.0.0.1:{}", library.port());
     Router::new()
         .route(
             "/overlay",
             get(|| async { Html(include_str!("../../overlay-dist/overlay.html")) }),
         )
         .route("/static/{name}", get(asset))
+        .route(
+            "/media/{id}",
+            get(move |Path(id): Path<String>, request: Request| {
+                let file = library.media(&id);
+                async move {
+                    let Some(path) = file else {
+                        return StatusCode::NOT_FOUND.into_response();
+                    };
+                    match tower_http::services::ServeFile::new(path)
+                        .try_call(request)
+                        .await
+                    {
+                        Ok(response) => response.into_response(),
+                        Err(_) => StatusCode::NOT_FOUND.into_response(),
+                    }
+                }
+            }),
+        )
         .route("/events", get(events))
-        .layer(middleware::from_fn(guard))
+        .layer(middleware::from_fn_with_state(host, guard))
         .with_state(feed)
 }
 
@@ -96,7 +117,10 @@ mod tests {
     use axum::body::{to_bytes, Body};
     use tower::ServiceExt;
     async fn fetch(feed: &Feed, url: &str, host: &str, origin: &str) -> Response {
-        router(feed.clone())
+        let root = tempfile::tempdir().unwrap();
+        let lib =
+            crate::library::Library::open(root.path().into(), feed.clone(), Default::default());
+        router(feed.clone(), lib)
             .oneshot(
                 Request::builder()
                     .uri(url)
@@ -157,11 +181,12 @@ mod tests {
                 .unwrap();
             assert_eq!(
                 serde_json::from_str::<serde_json::Value>(data).unwrap(),
-                serde_json::json!({"revision":revision,"speaking":revision==1})
+                serde_json::json!({"revision":revision,"speaking":revision==1,"art":{"idle":"cat-idle","speaking":"cat-speaking"}})
             );
             feed.send_replace(Snapshot {
                 revision: 1,
                 speaking: true,
+                art: Default::default(),
             });
         }
     }

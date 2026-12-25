@@ -1,41 +1,59 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod audio;
 mod detector;
+mod library;
 mod mic;
 mod obs;
 mod server;
-use server::{Feed, Snapshot, HOST};
+use server::{Feed, Snapshot};
 use std::sync::{Arc, Mutex};
 use tauri::{Manager, State};
 
 #[derive(Clone)]
 struct AppState {
+    library: library::Library,
     feed: Feed,
     status: Arc<Mutex<Result<(), String>>>,
 }
 
 impl AppState {
-    fn start(&self) {
+    fn start(&self, requested: Option<u16>) {
         let mut status = self.status.lock().unwrap();
         if status.is_ok() {
             return;
         }
-        let listener = match std::net::TcpListener::bind(HOST).and_then(|l| {
-            l.set_nonblocking(true)?;
-            Ok(l)
-        }) {
+        let port = requested.unwrap_or_else(|| self.library.port());
+        if port == 0 {
+            *status = Err("Choose a port between 1 and 65535.".into());
+            return;
+        }
+        let listener = match std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port))
+            .and_then(|l| {
+                l.set_nonblocking(true)?;
+                Ok(l)
+            }) {
             Ok(l) => l,
             Err(e) => {
-                *status = Err(e.to_string());
+                *status = Err(format!("Cannot open port {port}. {e}"));
                 return;
             }
         };
+        if requested.is_some() {
+            if let Err(e) = self.library.save_port(port) {
+                *status = Err(e.into());
+                return;
+            }
+        }
         *status = Ok(());
         let state = self.clone();
         tauri::async_runtime::spawn(async move {
             let result = async {
                 let tcp = tokio::net::TcpListener::from_std(listener)?;
-                axum::serve(tcp, server::router(state.feed.clone())).await
+                axum::serve(
+                    tcp,
+                    server::router(state.feed.clone(), state.library.clone()),
+                )
+                .await
             }
             .await;
             *state.status.lock().unwrap() = Err(result
@@ -46,15 +64,19 @@ impl AppState {
 }
 
 #[tauri::command]
-fn status(state: State<AppState>, retry: bool) -> (String, Option<String>, Snapshot) {
+fn status(
+    state: State<AppState>,
+    retry: bool,
+    port: Option<u16>,
+) -> (String, Option<String>, Snapshot) {
     if retry {
-        state.start()
+        state.start(port)
     }
     let error = state.status.lock().unwrap().clone().err();
     (
-        format!("http://{HOST}/overlay"),
+        format!("http://127.0.0.1:{}/overlay", state.library.port()),
         error,
-        *state.feed.borrow(),
+        state.feed.borrow().clone(),
     )
 }
 
@@ -67,20 +89,35 @@ fn main() {
             }
         }))
         .setup(|app| {
+            let feed = tokio::sync::watch::channel(Snapshot::default()).0;
+            let root = app.path().app_data_dir()?;
+            let library = library::Library::open(root.clone(), feed.clone(), audio::legacy(&root));
+            library.allow(app)?;
+            library.flush(None)?;
+            app.manage(library.clone());
             let state = AppState {
-                feed: tokio::sync::watch::channel(Snapshot::default()).0,
+                feed,
+                library,
                 status: Arc::new(Mutex::new(Err("Starting".into()))),
             };
-            state.start();
-            audio::launch(app, state.feed.clone())?;
+            state.start(None);
+            audio::launch(app, state.feed.clone(), state.library.thresholds())?;
             app.manage(state);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             status,
+            library::pick_media,
+            library::library_state,
+            library::edit_preset,
             audio::audio_action,
             audio::audio_state
         ])
-        .run(tauri::generate_context!())
-        .expect("Could not start Local Tuber");
+        .build(tauri::generate_context!())
+        .expect("Could not start Local Tuber")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                let _ = app.state::<library::Library>().flush(None);
+            }
+        });
 }

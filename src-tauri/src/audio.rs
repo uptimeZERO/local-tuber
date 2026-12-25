@@ -36,6 +36,7 @@ struct Settings {
     remember: bool,
     enabled: bool,
     mute: bool,
+    #[serde(default)]
     thresholds: Thresholds,
 }
 impl Default for Settings {
@@ -65,7 +66,9 @@ impl Settings {
         let parent = path.parent().unwrap();
         fs::create_dir_all(parent)?;
         let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
-        tmp.write_all(&serde_json::to_vec(self)?)?;
+        let mut global = serde_json::to_value(self)?;
+        global.as_object_mut().unwrap().remove("thresholds");
+        tmp.write_all(&serde_json::to_vec(&global)?)?;
         tmp.as_file().sync_all()?;
         tmp.persist(path)?;
         Ok(())
@@ -98,6 +101,7 @@ pub enum Action {
     },
     Stop,
     Mute,
+    #[serde(skip)]
     Thresholds {
         value: Thresholds,
     },
@@ -105,6 +109,11 @@ pub enum Action {
 pub struct Audio {
     tx: mpsc::Sender<Action>,
     panel: Mutex<Panel>,
+}
+impl Audio {
+    pub fn set_thresholds(&self, value: Thresholds) {
+        let _ = self.tx.send(Action::Thresholds { value });
+    }
 }
 #[tauri::command]
 pub fn audio_action(state: State<Audio>, action: Action) -> Result<(), String> {
@@ -324,6 +333,7 @@ impl Worker {
                     return;
                 }
                 self.panel.settings.thresholds = value;
+                return;
             }
         }
         self.save()
@@ -403,9 +413,13 @@ impl Worker {
     }
 }
 
-pub fn launch(app: &tauri::App, feed: Feed) -> tauri::Result<()> {
+pub fn legacy(root: &Path) -> Thresholds {
+    Settings::load(&root.join("audio.json")).thresholds
+}
+pub fn launch(app: &tauri::App, feed: Feed, thresholds: Thresholds) -> tauri::Result<()> {
     let path = app.path().app_data_dir()?.join("audio.json");
-    let settings = Settings::load(&path);
+    let mut settings = Settings::load(&path);
+    settings.thresholds = thresholds;
     let panel = Panel {
         settings,
         status: "Stopped".into(),

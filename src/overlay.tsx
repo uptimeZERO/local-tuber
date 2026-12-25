@@ -9,5 +9,11 @@ function render(snapshot: Snapshot) {
     </div>,
   );
 }
-stream.onmessage = (event) => render(JSON.parse(event.data));
-stream.onerror = () => render({ speaking: false, revision: 0 });
+let last: Snapshot | undefined;
+stream.onmessage = (event) => {
+  last = JSON.parse(event.data) as Snapshot;
+  render(last);
+};
+stream.onerror = () => {
+  if (last) render({ ...last, speaking: false });
+};

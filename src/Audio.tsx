@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import css from "./Panel.module.css";
 type Input = { id: string; name: string };
-type Thresholds = { start: number; stop: number; hold: number };
+export type Thresholds = { start: number; stop: number; hold: number };
 type Mode = "direct" | "obs";
 export type PanelState = {
   settings: {
@@ -27,7 +27,6 @@ type Action =
   | { type: "mode"; mode: Mode }
   | { type: "start"; port: number; password: string | null; remember: boolean }
   | { type: "select"; input: Input }
-  | { type: "thresholds"; value: Thresholds }
   | { type: "mute" | "stop" | "refresh" };
 function send(action: Action) {
   return invoke("audio_action", { action });
@@ -95,8 +94,12 @@ function Meter({ limits, active }: { limits: Thresholds; active: boolean }) {
   );
 }
 
-function Detection({ audio }: { audio: PanelState }) {
-  const limits = audio.settings.thresholds;
+type Controls = {
+  audio: PanelState;
+  limits: Thresholds;
+  onThresholds: (value: Thresholds) => void;
+};
+function Detection({ audio, limits, onThresholds }: Controls) {
   const [value, setValue] = useState(limits);
   const [draft, setDraft] = useState<{ key: keyof Thresholds; value: string }>();
   useEffect(() => {
@@ -104,7 +107,7 @@ function Detection({ audio }: { audio: PanelState }) {
   }, [limits.start, limits.stop, limits.hold]);
   function apply(next: Thresholds) {
     setValue(next);
-    void send({ type: "thresholds", value: next });
+    onThresholds(next);
   }
   return (
     <>
@@ -161,7 +164,7 @@ function Detection({ audio }: { audio: PanelState }) {
     </>
   );
 }
-export function AudioControls({ audio }: { audio: PanelState }) {
+export function AudioControls({ audio, limits, onThresholds }: Controls) {
   const s = audio.settings;
   const direct = s.mode === "direct";
   const [password, setPassword] = useState<string | null>(null);
@@ -298,7 +301,7 @@ export function AudioControls({ audio }: { audio: PanelState }) {
           : "Enable WebSocket in OBS and select a mic-only source."}
       </p>
       <hr />
-      <Detection audio={audio} />
+      <Detection audio={audio} limits={limits} onThresholds={onThresholds} />
     </aside>
   );
 }

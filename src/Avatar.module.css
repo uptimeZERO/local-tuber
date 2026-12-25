@@ -3,7 +3,8 @@
   height: 100%;
   position: relative;
 }
-.avatar img {
+.avatar img,
+.avatar video {
   position: absolute;
   width: 90%;
   height: 90%;

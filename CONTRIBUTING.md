@@ -16,13 +16,19 @@ Use Node 24 with npm, Rust stable with rustfmt and Clippy, and the [Tauri prereq
 
 After `npm run build`, run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked` inside `src-tauri`. Restart the native app after overlay edits to embed the new bundle. Close installed instances before starting a development build. The single-instance plugin focuses an existing window.
 
-Rust embeds only `overlay-dist` for HTTP delivery. The separate desktop bundle uses Tauri IPC. Both views import the same renderer and two original SVGs. The read-only event stream sends just the speaking flag and revision for these fixed assets. The server binds IPv4 loopback and checks Host and Origin. Other local processes can read the overlay.
+Rust embeds only `overlay-dist` for HTTP delivery. The separate desktop bundle uses Tauri IPC. Both views import the same renderer and two original SVGs. The read-only event stream sends the speaking flag, public artwork references and revision. The desktop resolves imported media through its scoped asset protocol. The browser source uses `/media/{id}` with HEAD and byte-range support. The server binds IPv4 loopback and checks Host and Origin. Other local processes can read the overlay.
 
 ## Audio
 
 A dedicated Rust worker owns one active input. CPAL reduces each input buffer to a timestamped peak before passing it through a bounded queue. The OBS v5 client uses the second element of each channel in `inputLevelsMul`, the peak after mixer gain. Both paths drive the same monotonic detector. The desktop reads the current level independently of avatar changes. Settings live in `audio.json` under the platform app data directory. Opt-in password storage uses the OS keychain.
 
 For Linux development, install the ALSA and D-Bus development packages in addition to Tauri's prerequisites. On Debian-based systems these include `libasound2-dev`, `libdbus-1-dev` and `pkg-config`.
+
+## Media and presets
+
+The Rust library stores presets and the global overlay port in `presets.json` beside `audio.json`. On first launch it migrates existing thresholds into Default. Writes are debounced for 250 ms, use atomic replacement and flush on exit. Imports are copied to the managed `media` directory, validated and decoded in the desktop preview before a slot changes. The shared renderer keeps the previous pose mounted until the replacement loads.
+
+The browser smoke test expects a fresh profile with the built-in cat. Set `TUBER_OVERLAY_PORT` to test a nondefault port.
 
 ## Integration checks
 
