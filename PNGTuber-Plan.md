@@ -1,12 +1,12 @@
-# Local PNGTuber | Codex implementation plan
+# Local Tuber | Codex implementation plan
 
 ## Product brief
 
-Build a desktop avatar for streams without a webcam. The streamer launches one installed app, selects an OBS microphone and two assets, then adds the supplied URL to an OBS Browser Source once. On subsequent streams, opening the app restores the last preset and connects to OBS automatically. The control panel must never appear on stream.
+Build a desktop avatar for streams without a webcam. The streamer launches one installed app, selects an audio input and two assets, then adds the overlay URL to a browser source in their streaming software. On subsequent streams, opening the app restores the last preset and resumes the selected audio mode automatically. The control panel must never appear on stream.
 
-Target Windows, macOS and Linux. Use Tauri 2, React, TypeScript in strict mode, Vite, CSS Modules and Rust from the first commit. Use npm and Cargo for development. End users need no terminal, npm, separate server or cloud account. OBS Studio 28+ with WebSocket enabled is the audio source for v1.
+Target Windows, macOS and Linux. Use Tauri 2, React, TypeScript in strict mode, Vite, CSS Modules and Rust from the first commit. Use npm and Cargo for development. End users need no terminal, npm, separate server or cloud account. Direct microphone capture through Rust is the default. OBS Studio 28+ with WebSocket enabled is required only for the optional OBS audio mode.
 
-**Scope boundary.** Finish the core release before considering Streamer.bot. Defer external commands, redeem handlers, additional expressions, direct microphone capture, face tracking, auto-updates and cloud sync. Keep settings and preview fully usable without OBS.
+**Scope boundary.** Finish the core release before considering Streamer.bot. Defer external commands, redeem handlers, additional expressions, face tracking, auto-updates and cloud sync. Keep settings and preview fully usable without OBS.
 
 ## Instructions for Codex
 
@@ -17,11 +17,11 @@ Inspect the repository and its AGENTS.md first. Preserve existing work. If empty
 | Component | Responsibility |
 | --- | --- |
 | Tauri desktop window | Control panel, local settings, presets, audio meter, preview, troubleshooting and Copy OBS URL |
-| Rust process | Own all durable state, OBS WebSocket connection, detection, asset imports, loopback server and lifecycle |
+| Rust process | Own all durable state, native microphone capture, optional OBS WebSocket connection, detection, asset imports, loopback server and lifecycle |
 | Shared React Avatar component | Render the same assets, transitions and effects in preview and OBS from the same typed state |
-| OBS page | A separate transparent Vite entry, with only the avatar and a read-only event stream |
+| Browser overlay | A separate transparent Vite entry, with only the avatar and a read-only event stream |
 
-Build two HTML entries, e.g. index.html and overlay.html. Keep the shared renderer independent of Tauri APIs. The desktop uses Tauri IPC for commands and events. The OBS page uses regular browser APIs. Build and bundle the overlay and its hashed dependencies with the app. Use a dedicated overlay output directory or an allowlist generated from the build manifest so the server cannot serve the panel. Include CSS, fonts and dynamically loaded chunks. Use the same server contract in development and production. Verify a clean release build early with Vite stopped.
+Build two HTML entries, e.g. index.html and overlay.html. Keep the shared renderer independent of Tauri APIs. The desktop uses Tauri IPC for commands and events. The overlay uses regular browser APIs. Build and bundle the overlay and its hashed dependencies with the app. Use a dedicated overlay output directory or an allowlist generated from the build manifest so the server cannot serve the panel. Include CSS, fonts and dynamically loaded chunks. Use the same server contract in development and production. Verify a clean release build early with Vite stopped.
 
 Use a small async Rust HTTP server such as Axum on Tauri's async runtime. No Node sidecar. The Rust process must remain responsive while the panel is minimised. Keep the detection loop independent of React and webview timers.
 
@@ -31,7 +31,7 @@ Use a small async Rust HTTP server such as Axum on Tauri's async runtime. No Nod
 - GET /overlay serves the transparent page. GET /static/... serves its bundled dependencies. GET /media/{id} serves only registered assets by opaque ID with correct MIME, HEAD and byte range support for video. Never accept a filesystem path.
 - GET /events uses Server-Sent Events. Send a full snapshot immediately on connection and after each settings or speaking change. Use one bounded latest-state channel. A snapshot contains the speaking flag, public asset URLs, visual settings and a revision. Accept the first snapshot of each connection even if the process restarted. Send periodic keepalives.
 - On lost connection, return to idle, reconnect automatically and refresh stale state. If OBS loaded the page before the server existed, there is no page to reconnect. Document OBS's Refresh browser source action for that case.
-- The Tauri preview uses the same public snapshot via IPC and a desktop-specific asset URL resolver. Allow only imported media in the Tauri asset scope. Send meter samples separately to the panel. Do not send raw audio, credentials, device lists, local paths or debug details to OBS.
+- The Tauri preview uses the same public snapshot via IPC and a desktop-specific asset URL resolver. Allow only imported media in the Tauri asset scope. Send meter samples separately to the panel. Do not send raw audio, credentials, device lists, local paths or debug details to the overlay.
 - Restrict HTTP Host to the expected loopback address and port. Deny foreign origins, prevent third-party framing and avoid wildcard CORS. Keep all mutations in Tauri IPC. Give the overlay no Tauri capabilities. Treat local media as accessible to other local processes.
 - Use platform app-data paths. Copy imported assets into managed storage so moving originals cannot break a preset. Persist versioned settings atomically with recovery from corrupt files. Store the OBS password in the OS credential store. Offer session-only entry when secure storage is unavailable. Redact secrets from logs, errors and exports.
 
@@ -46,24 +46,37 @@ Use a small async Rust HTTP server such as Axum on Tauri's async runtime. No Nod
 
 **Pass when** both views change together, transparency works over gameplay, and there is no dependency on the repository, a terminal or a Vite server. Resolve asset paths and packaging issues before building the settings UI.
 
-### 2. Connect OBS and detect speech
+### 2. Detect speech from a microphone or OBS
+
+#### Audio selection and native microphone capture
+
+- [ ] Offer Direct microphone (default) and OBS WebSocket. Run one source at a time. Stop the previous source, reset to idle and discard late samples on a switch. Keep each mode's selection separate. Never fall back to a different input or mode without user action.
+- [ ] Use Rust and `cpal` to list physical and virtual input devices. Start capture only after the user enables it. Remember that choice and the selected device across launches. Keep capture independent of the WebView and OBS. Request OS microphone access only for direct capture.
+- [ ] Convert supported sample formats to normalised amplitudes. Collect the largest absolute sample across channels in short windows. Keep the audio callback non-blocking and send only timestamped levels to the shared detector. Never record, log or transmit raw audio.
+- [ ] Show capture status, a local mute switch and a stop control that releases the device. Explain that muting in OBS does not mute direct detection. Handle denied permission, unavailable devices and unplugging with an idle avatar and actionable retry instructions.
+
+#### Optional OBS WebSocket input
 
 - [ ] Use a Rust OBS WebSocket v5 client. Verify its meter event support before committing to the library. Default to 127.0.0.1 port 4455 with configurable port and password. Add connect, disconnect, retry and distinct authentication errors.
 - [ ] List audio inputs, including global Mic/Aux sources. Let the streamer select an isolated microphone. With Voicemeeter, select a mic-only bus. A mixed game and microphone bus will trigger the avatar during gameplay.
 - [ ] Subscribe explicitly to InputVolumeMeters plus input mute and lifecycle events. Read initial mute state and refresh it on reconnect. Match by UUID where supported, with a name fallback. Handle rename, deletion, scene changes and absent samples. Never silently select another input.
-- [ ] Inspect an actual meter payload. Verify the peak field against the OBS mixer. Take the loudest channel for the selected source only. Convert linear amplitude using 20 × log10(max(value, 0.000001)). Clamp the displayed floor to −120 dB. Reject non-finite input. Keep the chosen meter definition consistent for display and detection.
+- [ ] Inspect an actual meter payload. Verify the peak field against the OBS mixer. Take the loudest channel for the selected source only.
+
+#### Shared meter and speech detector
+
+- [ ] Convert linear amplitude using 20 × log10(max(value, 0.000001)). Clamp the displayed floor to −120 dB. Reject non-finite input. Keep the chosen meter definition consistent for display and detection.
 - [ ] Implement a pure detector with a monotonic clock and configurable bounds. Start speaking at or above −35 dB. While speaking, start a hold timer below −42 dB. Return to idle after 200 ms continuously below that level. Cancel the timer if the level recovers. Require the stop threshold to be lower than the start threshold. Start immediately by default.
-- [ ] On mute, disconnection or source removal, clear timers and return to idle immediately. Add a watchdog for missing selected-source samples, initially 500 ms. Reconnect with capped backoff. Avoid repeated retries on invalid credentials. Restore the selected input after reconnect.
+- [ ] On mute, disconnection or source removal, clear timers and return to idle immediately. Add a watchdog for missing selected-source samples, initially 500 ms. For OBS, reconnect with capped backoff. Avoid repeated retries on invalid credentials. Restore the selected input after reconnect.
 - [ ] Show a live dB meter with both thresholds marked, a speaking indicator and clear connection status. Keep raw meter updates out of the avatar render loop. Provide a preview-only test control that works offline. Remove the milestone 1 broadcast toggle before release.
 
-**Pass when** normal speech activates the avatar, short pauses do not flicker, desktop audio alone cannot activate it, mute forces idle, and restarting OBS restores detection. Verify the meter with the user's actual filters and routing. Do not assume the meter reflects mute.
+**Pass when** both modes work independently, normal speech activates the avatar, short pauses do not flicker, desktop audio alone cannot activate it, mute forces idle, and restarting OBS restores detection. Test direct capture with OBS closed and the app minimised. Verify permission denial, input removal, local mute and switching modes. Verify the OBS meter with the user’s actual filters and routing. Do not assume the meter reflects mute.
 
 ### 3. Build the panel, media library and presets
 
 - [ ] Use one resizable window. Put connection status and Copy OBS URL at the top, a large checkerboard preview beside grouped controls, and the meter next to threshold controls. Provide keyboard access, numeric inputs alongside sliders, reset buttons and clear validation.
 - [ ] Provide independent idle and speaking slots with native file pickers, thumbnails, replace and clear. Support PNG, animated GIF, WebP and muted looping WebM. Validate actual media and handle unsupported codecs or alpha explicitly. Test both the OS webview and OBS Chromium. If decoding fails, preserve the last working asset and show which renderer failed where detectable.
 - [ ] Keep assets aligned using a shared transparent canvas, contain scaling and bottom-centre anchoring. Preload both states. Use muted autoplay, loop and playsInline for video. Never route media audio into OBS. Keep visual errors in the panel. Show idle when speaking media is missing, and transparency when neither is usable.
-- [ ] Add named presets with create, duplicate, rename, switch and delete. Store assets, detector and effects per preset. Keep OBS connection, input selection and port global. Apply edits live, debounce disk writes and flush on exit. Restore the active preset. Avoid deleting media still referenced by another preset.
+- [ ] Add named presets with create, duplicate, rename, switch and delete. Store assets, detector and effects per preset. Keep the active audio mode, direct capture preference, device selection, OBS connection and input, and overlay port global. Apply edits live, debounce disk writes and flush on exit. Restore the active preset. Avoid deleting media still referenced by another preset.
 
 **Pass when** edited settings update the source without a refresh, closing and relaunching restores the same look, moving original files is harmless, and switching presets never flashes a white rectangle.
 
@@ -84,8 +97,8 @@ Use a small async Rust HTTP server such as Axum on Tauri's async runtime. No Nod
 ### 5. Package and document
 
 - [ ] Produce native release artifacts with a Windows, macOS and Linux CI matrix. Start with a Windows NSIS installer, macOS app in a DMG, and Linux deb plus AppImage where supported. Document architectures, Linux dependencies, executable permissions and any signing or notarisation limitations. Keep build secrets outside source control.
-- [ ] Support launching from a normal desktop shortcut or app menu. Enforce a single instance and focus the existing window on a second launch. Minimise keeps streaming. Explicit Quit shuts down the server and OBS client. Warn before closing the last window while an overlay is connected. Avoid a mandatory system tray dependency.
-- [ ] Include a quick start explaining OBS Tools → WebSocket Server Settings, source selection, calibration, adding a Browser Source by URL with Local file unchecked, and recovering from launch-order problems. Explain that the app must stay running. Never instruct streamers to capture the control window.
+- [ ] Support launching from a normal desktop shortcut or app menu. Enforce a single instance and focus the existing window on a second launch. Minimise keeps streaming. Explicit Quit shuts down the server and active audio source. Warn before closing the last window while an overlay is connected. Avoid a mandatory system tray dependency.
+- [ ] Document native audio dependencies, OS microphone permissions and device selection on each platform. Include a quick start covering calibration, adding a browser source by URL and recovering from launch-order problems. For OBS, leave Local file unchecked and explain Tools → WebSocket Server Settings only for optional OBS audio. Explain that the app must stay running. Never instruct streamers to capture the control window.
 - [ ] Verify the installed build on each available OS with no development tools running. Record which environments need manual validation, especially transparent WebM playback and OS credential-store access.
 
 ## Engineering checks
@@ -104,13 +117,14 @@ Provide npm scripts for dev, build, lint, format, format:check, typecheck, test,
 ### Required automated tests
 
 - Rust detector with fake time. Cover exact thresholds, a 199 ms pause, a 200 ms pause, recovery, silence, stereo peaks, mute, stale samples and source changes.
+- Native input with synthetic samples and simulated device events. Cover signed, unsigned and floating-point formats, stereo, clipping, permission denial, device loss, mute, switching and stale callbacks. Verify OBS mode never opens the microphone.
 - Mock OBS v5. Cover authentication failure, opt-in meter subscription, input discovery, reconnect, lost events and unrelated audio. Keep a redacted sample payload as a fixture.
 - HTTP integration. Cover transparent page delivery, valid and unknown assets, media byte ranges, path traversal rejection, invalid Host, no credentials in public state, initial snapshot and reconnect.
 - React and browser tests. Cover preview isolation, preset restoration, asset errors, animation edge triggering and overlay rendering without Tauri globals. Use Vitest and a browser smoke test against built assets.
 
 ## Release definition
 
-Install → launch → select microphone → choose two assets → copy URL → add OBS source → speak. Restart both apps. The same URL and settings must still work. No terminal, webcam, additional mic permission, hosted service or Streamer.bot dependency is required. Report the package locations, tests run, known limitations and remaining platform checks.
+Install → launch → select audio input → choose two assets → copy URL → add browser source → speak. Verify direct capture with OBS closed in another streaming app and verify OBS WebSocket separately. Restart Local Tuber and the streaming software. The same URL and settings must still work. Only direct capture needs microphone access from Local Tuber. Neither mode requires a terminal, webcam, hosted service or Streamer.bot. Report the package locations, tests run, known limitations and remaining platform checks.
 
 ## Stretch goal only
 

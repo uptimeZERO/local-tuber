@@ -1,36 +1,45 @@
 # Local Tuber
 
-Milestone 1 is a Windows x64 preview of the packaged PNGTuber overlay. The **Manual test** switch changes the cat in the desktop preview and every connected Browser Source. It starts idle. Microphone detection and custom artwork are planned for later milestones.
+Local Tuber adds a transparent avatar to your stream without a webcam. Add it as a browser source once, then control the avatar from your desktop. Only the avatar appears on stream.
 
-## Try it in OBS
+<p align="center">
+  <img src="src/idle.svg" width="180" alt="Local Tuber's cat wearing a headset, idle">
+  <img src="src/speaking.svg" width="180" alt="The same cat speaking">
+</p>
 
-1. Install the unsigned Windows build from `src-tauri/target/release/bundle/nsis/Local Tuber_0.1.0_x64-setup.exe` and launch **Local Tuber** from the desktop.
-2. Wait for **Server online** and click **Copy OBS URL**.
-3. In OBS add a **Browser** source, leave **Local file** unchecked and paste `http://127.0.0.1:17831/overlay`. Set width and height to 800. Place the source above your background.
-4. Toggle **Speaking**. Keep the app running while streaming. Minimising is fine. Closing the window stops the server.
+**Windows x64 preview · 0.1.0**
 
-If OBS opened before the app and shows a blank page, refresh the Browser Source after the server comes online. A loaded page automatically reconnects. If port 17831 is occupied, free the port and click **Retry server**. The port is fixed for this milestone.
+The preview includes the cat shown above. You can switch between idle and speaking manually. Automatic speech detection and custom artwork are planned for a future release.
 
-## Development
+## Get started
 
-Use Node 24 with npm, Rust stable with rustfmt and Clippy, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). On Windows use the MSVC toolchain, C++ build tools and WebView2. Run `npm ci` in the repository root. It installs the pinned tools and initialises Husky.
+1. Run `Local Tuber_0.1.0_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+2. When you see **Server online**, select **Copy OBS URL**.
+3. In your streaming software, add a browser source and paste the URL. In OBS Studio, choose **Sources → + → Browser** and leave **Local file** unchecked.
+4. Set the width and height to **800 × 800** and place the source above your game or camera layer.
+5. In Local Tuber, turn on **Speaking** under **Manual test**. The cat should open its mouth in both the preview and your scene.
 
-| Command                                  | Purpose                                                                               |
-| ---------------------------------------- | ------------------------------------------------------------------------------------- |
-| `npm run tauri:dev`                      | Build the overlay and start the native app with the Vite panel                        |
-| `npm run dev`                            | Build the overlay and serve the panel for development. Desktop commands require Tauri |
-| `npm run overlay`                        | Rebuild the standalone OBS entry before compiling Rust                                |
-| `npm run build`                          | Type-check and build both frontend entries                                            |
-| `npm run tauri:build`                    | Build the native executable and Windows NSIS installer                                |
-| `npm run lint`, `npm run typecheck`      | Run Oxlint and strict TypeScript checks                                               |
-| `npm run format`, `npm run format:check` | Apply or verify Oxfmt formatting                                                      |
-| `npm test`                               | Run Vitest                                                                            |
-| `node tests/smoke.mjs`                   | Check the running overlay in headless Edge                                            |
+You can minimise Local Tuber while streaming. Keep it running for the whole session. The avatar starts idle each time you open the app.
 
-After `npm run build`, run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked` inside `src-tauri`. Restart the native app after overlay edits to embed the new bundle. Close installed instances before starting a development build. The single-instance plugin focuses an existing window.
+## How the overlay works
 
-Rust embeds only `overlay-dist` for HTTP delivery. The separate desktop bundle uses Tauri IPC. Both views import the same renderer and two original SVGs. The read-only event stream sends just the speaking flag and revision for these fixed assets. The server binds IPv4 loopback and checks Host and Origin. Other local processes can read the overlay.
+The overlay runs on the same computer as your streaming software at `http://127.0.0.1:17831/overlay`. You can use it without an account, OBS WebSocket or microphone access. Other apps on your computer can read the overlay. The manual switch updates every connected source.
 
-## Verification
+OBS Studio is the tested streaming app for this preview. Other apps that support local browser sources can use the same URL.
 
-The Windows desktop shortcut was tested with Vite stopped. A separate portable OBS instance displayed the 800 × 800 Browser Source over a solid colour, switched states and continued displaying the avatar with the panel minimised. No gameplay session was recorded or streamed. macOS and Linux packaging, signing and live audio checks remain outside this milestone.
+## Troubleshooting
+
+| Problem                             | What to do                                                                                                                                             |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The avatar is missing               | Check that Local Tuber says **Server online**, then refresh the browser source. This is especially useful if you opened your streaming software first. |
+| Local Tuber says **Server offline** | Check whether another app is using port `17831`. Once the port is free, select **Retry server**.                                                       |
+| The controls appear on stream       | Remove the window capture and add a browser source using the copied URL.                                                                               |
+| The avatar stays idle when I speak  | Use the **Speaking** switch. This preview responds to manual changes only.                                                                             |
+
+## What's next
+
+Local Tuber will offer two ways to drive your avatar with your voice. **Direct microphone** will be the default and will work without OBS. **OBS WebSocket** will be optional for streamers who want the avatar to follow an OBS input and its mute state.
+
+## Building from source
+
+See the [development guide](CONTRIBUTING.md) for prerequisites, build commands and tests. The Windows build writes the installer to `src-tauri/target/release/bundle/nsis/`.
