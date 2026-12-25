@@ -16,7 +16,7 @@ Inspect the repository and its AGENTS.md first. Preserve existing work. If empty
 
 | Component | Responsibility |
 | --- | --- |
-| Tauri desktop window | Control panel, local settings, presets, audio meter, preview, troubleshooting and Copy OBS URL |
+| Tauri desktop window | Control panel, local settings, presets, audio meter, preview, troubleshooting and Copy overlay URL |
 | Rust process | Own all durable state, native microphone capture, optional OBS WebSocket connection, detection, asset imports, loopback server and lifecycle |
 | Shared React Avatar component | Render the same assets, transitions and effects in preview and OBS from the same typed state |
 | Browser overlay | A separate transparent Vite entry, with only the avatar and a read-only event stream |
@@ -50,30 +50,34 @@ Use a small async Rust HTTP server such as Axum on Tauri's async runtime. No Nod
 
 #### Audio selection and native microphone capture
 
-- [ ] Offer Direct microphone (default) and OBS WebSocket. Run one source at a time. Stop the previous source, reset to idle and discard late samples on a switch. Keep each mode's selection separate. Never fall back to a different input or mode without user action.
-- [ ] Use Rust and `cpal` to list physical and virtual input devices. Start capture only after the user enables it. Remember that choice and the selected device across launches. Keep capture independent of the WebView and OBS. Request OS microphone access only for direct capture.
-- [ ] Convert supported sample formats to normalised amplitudes. Collect the largest absolute sample across channels in short windows. Keep the audio callback non-blocking and send only timestamped levels to the shared detector. Never record, log or transmit raw audio.
-- [ ] Show capture status, a local mute switch and a stop control that releases the device. Explain that muting in OBS does not mute direct detection. Handle denied permission, unavailable devices and unplugging with an idle avatar and actionable retry instructions.
+- [x] Offer Direct microphone (default) and OBS WebSocket. Run one source at a time. Stop the previous source, reset to idle and discard late samples on a switch. Keep each mode's selection separate. Never fall back to a different input or mode without user action.
+- [x] Use Rust and `cpal` to list physical and virtual input devices. Start capture only after the user enables it. Remember that choice and the selected device across launches. Keep capture independent of the WebView and OBS. Request OS microphone access only for direct capture.
+- [x] Convert supported sample formats to normalised amplitudes. Collect the largest absolute sample across channels in short windows. Keep the audio callback non-blocking and send only timestamped levels to the shared detector. Never record, log or transmit raw audio.
+- [x] Show capture status, a local mute switch and a stop control that releases the device. Explain that muting in OBS does not mute direct detection. Handle denied permission, unavailable devices and unplugging with an idle avatar and actionable retry instructions.
 
 #### Optional OBS WebSocket input
 
-- [ ] Use a Rust OBS WebSocket v5 client. Verify its meter event support before committing to the library. Default to 127.0.0.1 port 4455 with configurable port and password. Add connect, disconnect, retry and distinct authentication errors.
-- [ ] List audio inputs, including global Mic/Aux sources. Let the streamer select an isolated microphone. With Voicemeeter, select a mic-only bus. A mixed game and microphone bus will trigger the avatar during gameplay.
-- [ ] Subscribe explicitly to InputVolumeMeters plus input mute and lifecycle events. Read initial mute state and refresh it on reconnect. Match by UUID where supported, with a name fallback. Handle rename, deletion, scene changes and absent samples. Never silently select another input.
-- [ ] Inspect an actual meter payload. Verify the peak field against the OBS mixer. Take the loudest channel for the selected source only.
+- [x] Use a Rust OBS WebSocket v5 client. Verify its meter event support before committing to the library. Default to 127.0.0.1 port 4455 with configurable port and password. Add connect, disconnect, retry and distinct authentication errors.
+- [x] List audio inputs, including global Mic/Aux sources. Let the streamer select an isolated microphone. With Voicemeeter, select a mic-only bus. A mixed game and microphone bus will trigger the avatar during gameplay.
+- [x] Subscribe explicitly to InputVolumeMeters plus input mute and lifecycle events. Read initial mute state and refresh it on reconnect. Match by UUID where supported, with a name fallback. Handle rename, deletion, scene changes and absent samples. Never silently select another input.
+- [x] Inspect an actual meter payload. Verify the peak field against the OBS mixer. Take the loudest channel for the selected source only.
 
 #### Shared meter and speech detector
 
-- [ ] Convert linear amplitude using 20 × log10(max(value, 0.000001)). Clamp the displayed floor to −120 dB. Reject non-finite input. Keep the chosen meter definition consistent for display and detection.
-- [ ] Implement a pure detector with a monotonic clock and configurable bounds. Start speaking at or above −35 dB. While speaking, start a hold timer below −42 dB. Return to idle after 200 ms continuously below that level. Cancel the timer if the level recovers. Require the stop threshold to be lower than the start threshold. Start immediately by default.
-- [ ] On mute, disconnection or source removal, clear timers and return to idle immediately. Add a watchdog for missing selected-source samples, initially 500 ms. For OBS, reconnect with capped backoff. Avoid repeated retries on invalid credentials. Restore the selected input after reconnect.
-- [ ] Show a live dB meter with both thresholds marked, a speaking indicator and clear connection status. Keep raw meter updates out of the avatar render loop. Provide a preview-only test control that works offline. Remove the milestone 1 broadcast toggle before release.
+- [x] Convert linear amplitude using 20 × log10(max(value, 0.000001)). Clamp the displayed floor to −120 dB. Reject non-finite input. Keep the chosen meter definition consistent for display and detection.
+- [x] Implement a pure detector with a monotonic clock and configurable bounds. Start speaking at or above −35 dB. While speaking, start a hold timer below −42 dB. Return to idle after 200 ms continuously below that level. Cancel the timer if the level recovers. Require the stop threshold to be lower than the start threshold. Start immediately by default.
+- [x] On mute, disconnection or source removal, clear timers and return to idle immediately. Add a watchdog for missing selected-source samples, initially 500 ms. For OBS, reconnect with capped backoff. Avoid repeated retries on invalid credentials. Restore the selected input after reconnect.
+- [x] Show a live dB meter with both thresholds marked, a speaking indicator and clear connection status. Keep raw meter updates out of the avatar render loop. Provide a preview-only test control that works offline. Remove the milestone 1 broadcast toggle before release.
 
 **Pass when** both modes work independently, normal speech activates the avatar, short pauses do not flicker, desktop audio alone cannot activate it, mute forces idle, and restarting OBS restores detection. Test direct capture with OBS closed and the app minimised. Verify permission denial, input removal, local mute and switching modes. Verify the OBS meter with the user’s actual filters and routing. Do not assume the meter reflects mute.
 
+**Windows validation, 0.2.0.** Live capture from VoiceMeeter Out B1 returned 100 peak windows in one second. The desktop controls started, muted and stopped capture without changing mixer settings. An isolated OBS instance supplied a calibrated signal. A 0.25 input peak with mixer gain 0.5 produced a 0.125 output peak (−18.06 dB). The desktop followed OBS mute and recovered after an OBS restart. The preview test left the public revision unchanged.
+
+**Remaining acceptance checks.** Confirm real speech, game isolation and thresholds with the streamer's filters and routing. Test with OBS closed and Local Tuber minimised. Permission denial and device loss have synthetic coverage. Verify physical unplugging, OS permission prompts and credential storage on each target OS.
+
 ### 3. Build the panel, media library and presets
 
-- [ ] Use one resizable window. Put connection status and Copy OBS URL at the top, a large checkerboard preview beside grouped controls, and the meter next to threshold controls. Provide keyboard access, numeric inputs alongside sliders, reset buttons and clear validation.
+- [ ] Use one resizable window. Put connection status and Copy overlay URL at the top, a large checkerboard preview beside grouped controls, and the meter next to threshold controls. Provide keyboard access, numeric inputs alongside sliders, reset buttons and clear validation.
 - [ ] Provide independent idle and speaking slots with native file pickers, thumbnails, replace and clear. Support PNG, animated GIF, WebP and muted looping WebM. Validate actual media and handle unsupported codecs or alpha explicitly. Test both the OS webview and OBS Chromium. If decoding fails, preserve the last working asset and show which renderer failed where detectable.
 - [ ] Keep assets aligned using a shared transparent canvas, contain scaling and bottom-centre anchoring. Preload both states. Use muted autoplay, loop and playsInline for video. Never route media audio into OBS. Keep visual errors in the panel. Show idle when speaking media is missing, and transparency when neither is usable.
 - [ ] Add named presets with create, duplicate, rename, switch and delete. Store assets, detector and effects per preset. Keep the active audio mode, direct capture preference, device selection, OBS connection and input, and overlay port global. Apply edits live, debounce disk writes and flush on exit. Restore the active preset. Avoid deleting media still referenced by another preset.

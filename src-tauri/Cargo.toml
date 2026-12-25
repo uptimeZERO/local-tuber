@@ -1,6 +1,6 @@
 [package]
 name = "local-tuber"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 
 [build-dependencies]
@@ -16,7 +16,12 @@ tokio = { version = "1", features = ["full"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 include_dir = "0.7"
 mime_guess = "2"
-tower-http = { version = "0.6", features = ["fs"] }
+cpal = "0.17"
+tungstenite = "0.28"
+sha2 = "0.10"
+base64 = "0.22"
+tempfile = "3"
+keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
 tower = { version = "0.5", features = ["util"] }
 
 [features]

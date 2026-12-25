@@ -29,11 +29,15 @@ jobs:
       - run: npm run tauri:build
       - name: Smoke test packaged assets
         shell: pwsh
+        env:
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=19238 --remote-debugging-address=127.0.0.1
         run: |
           $app = Start-Process -FilePath src-tauri/target/release/local-tuber.exe -PassThru -WindowStyle Hidden
           try {
             Invoke-WebRequest http://127.0.0.1:17831/overlay -MaximumRetryCount 10 -RetryIntervalSec 1 | Out-Null
             node tests/smoke.mjs
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            node tests/panel-smoke.mjs
           } finally {
             $app.CloseMainWindow() | Out-Null
           }

@@ -1,4 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod audio;
+mod detector;
+mod mic;
+mod obs;
 mod server;
 use server::{Feed, Snapshot, HOST};
 use std::sync::{Arc, Mutex};
@@ -54,15 +58,6 @@ fn status(state: State<AppState>, retry: bool) -> (String, Option<String>, Snaps
     )
 }
 
-#[tauri::command]
-fn toggle(state: State<AppState>) -> Snapshot {
-    state.feed.send_modify(|s| {
-        s.speaking = !s.speaking;
-        s.revision += 1
-    });
-    *state.feed.borrow()
-}
-
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -77,10 +72,16 @@ fn main() {
                 status: Arc::new(Mutex::new(Err("Starting".into()))),
             };
             state.start();
+            audio::launch(app, state.feed.clone())?;
             app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![status, toggle])
+        .invoke_handler(tauri::generate_handler![
+            status,
+            audio::audio_action,
+            audio::audio_state,
+            audio::level
+        ])
         .run(tauri::generate_context!())
         .expect("Could not start Local Tuber");
 }

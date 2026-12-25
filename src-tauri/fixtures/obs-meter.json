@@ -1,0 +1,19 @@
+{
+  "op": 5,
+  "d": {
+    "eventType": "InputVolumeMeters",
+    "eventIntent": 65536,
+    "eventData": {
+      "inputs": [
+        {
+          "inputName": "Signal",
+          "inputUuid": "redacted",
+          "inputLevelsMul": [
+            [0.08831725269556046, 0.125, 0.25],
+            [0.08831725269556046, 0.125, 0.25]
+          ]
+        }
+      ]
+    }
+  }
+}

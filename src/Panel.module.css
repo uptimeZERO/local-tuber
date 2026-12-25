@@ -14,7 +14,6 @@ main {
   margin: auto;
 }
 header,
-label,
 .logo,
 .status {
   display: flex;
@@ -58,8 +57,7 @@ header span {
   color: #87e6ba;
   gap: 8px;
 }
-.status:before,
-.toggle:after {
+.status:before {
   content: "";
   display: block;
   background: currentColor;
@@ -92,14 +90,14 @@ button:disabled {
 }
 section {
   display: grid;
-  grid-template-columns: 1fr 310px;
-  padding: 4%;
-  gap: 5%;
+  grid-template-columns: minmax(280px, 1fr) minmax(355px, 38%);
+  padding: 24px 3%;
+  gap: 4%;
   align-items: center;
 }
 .stage {
   background: repeating-conic-gradient(#302f40 0 25%, #282736 0 50%) 0 0 / 36px 36px;
-  height: calc(100vh - 160px);
+  height: calc(100vh - 190px);
   min-height: 350px;
   border: 1px solid #454257;
   border-radius: 20px;
@@ -114,67 +112,147 @@ section {
   background: #171621;
   font-size: 13px;
 }
-small {
-  font-size: 11px;
-  letter-spacing: 2px;
-  color: #bbaaff;
-  font-weight: 700;
+aside {
+  font-size: 14px;
 }
-h2 {
-  font-size: 30px;
-  margin: 4px 0;
-  letter-spacing: -1px;
+.row,
+.tabs,
+.actions,
+.address,
+.control,
+.connection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.actions,
+.address {
+  justify-content: flex-start;
+}
+.tabs {
+  background: #100f18;
+  padding: 4px;
+  border-radius: 12px;
+  margin-bottom: 18px;
+}
+.tabs button,
+.actions button {
+  flex: 1;
+}
+.tabs button:not([aria-pressed="true"]),
+.link {
+  background: transparent;
+  color: #c7b8ff;
+}
+.link {
+  padding: 8px 0;
+}
+button {
+  white-space: nowrap;
+}
+.secondary,
+.preview {
+  background: #37354b;
+  color: #eeeaff;
+}
+.preview {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  font-size: 13px;
+}
+.preview[aria-pressed="true"],
+.secondary[aria-pressed="true"] {
+  background: #fde0a3;
+  color: #221d32;
+}
+select,
+input:not([type="range"]) {
+  padding: 9px;
+  border-radius: 8px;
+  background: #100f18;
+  color: #edeaff;
+  border: 1px solid #47445c;
+  font: inherit;
+  min-width: 0;
+}
+select,
+.address input {
+  width: 100%;
+  min-width: 0;
+}
+.address {
+  margin-top: 10px;
+  font: 14px monospace;
 }
 p {
-  color: #bbb9cd;
-  margin: 6px 0 18px;
-}
-label {
-  justify-content: space-between;
-  background: #262433;
-  padding: 15px 18px;
-  border-radius: 12px;
-  font-weight: 600;
-}
-.toggle {
-  border-radius: 30px;
-  padding: 4px;
-  width: 48px;
-  background: #605d75;
-  color: white;
-}
-.toggle:after {
-  height: 20px;
-  width: 20px;
-}
-.toggle[aria-checked="true"] {
-  background: #ae94ff;
-}
-.toggle[aria-checked="true"]:after {
-  transform: translateX(20px);
+  color: #c3c0d2;
+  margin: 10px 0;
+  font-size: 13px;
 }
 hr {
-  border: 0;
-  border-top: 1px solid #353343;
-  margin: 26px 0;
+  border: none;
+  border-top: 1px solid #3e3c50;
+  margin: 18px 0;
 }
-h3 {
-  font-size: 16px;
-  margin: 0 0 10px;
+.connection {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+}
+.connection label:last-child {
+  grid-column: 1/-1;
+}
+.connection input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+.control {
+  display: grid;
+  grid-template-columns: 41px minmax(60px, 1fr) 74px 24px;
+  margin-top: 9px;
+}
+.control input {
+  width: 100%;
+  margin: 0;
 }
 input {
-  background: #100f18;
-  color: #d4c6ff;
-  padding: 12px;
-  width: 100%;
-  font: 14px monospace;
-  border: 1px solid #403d54;
+  accent-color: #bbaaff;
 }
-input + p {
-  font-size: 14px;
-  margin-top: 12px;
+.meter {
+  position: relative;
+  height: 11px;
+  background: #39374c;
+  border-radius: 4px;
+  margin: 12px 0 18px;
 }
-@media (max-width: 740px) {
+.meter div {
+  background: #87e6ba;
+  height: 100%;
+  border-radius: 4px;
+}
+.meter b {
+  position: absolute;
+  top: -4px;
+  height: 19px;
+  width: 3px;
+  background: #ffbf83;
+  box-shadow: 0 0 0 1px #171621;
+}
+.meter b:last-child {
+  background: #c0a8ff;
+}
+.control:has(#start) label {
+  color: #c0a8ff;
+}
+.control:has(#stop) label {
+  color: #ffbf83;
+}
+input[aria-invalid="true"] {
+  outline: 2px solid #ffa09b;
+}
+@media (max-width: 760px) {
   section {
     display: block;
   }

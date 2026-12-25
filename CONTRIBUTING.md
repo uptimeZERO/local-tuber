@@ -17,3 +17,18 @@ Use Node 24 with npm, Rust stable with rustfmt and Clippy, and the [Tauri prereq
 After `npm run build`, run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked` inside `src-tauri`. Restart the native app after overlay edits to embed the new bundle. Close installed instances before starting a development build. The single-instance plugin focuses an existing window.
 
 Rust embeds only `overlay-dist` for HTTP delivery. The separate desktop bundle uses Tauri IPC. Both views import the same renderer and two original SVGs. The read-only event stream sends just the speaking flag and revision for these fixed assets. The server binds IPv4 loopback and checks Host and Origin. Other local processes can read the overlay.
+
+## Audio
+
+A dedicated Rust worker owns one active input. CPAL reduces each input buffer to a timestamped peak before passing it through a bounded queue. The OBS v5 client uses the second element of each channel in `inputLevelsMul`, the peak after mixer gain. Both paths drive the same monotonic detector. The desktop reads the current level independently of avatar changes. Settings live in `audio.json` under the platform app data directory. Opt-in password storage uses the OS keychain.
+
+For Linux development, install the ALSA and D-Bus development packages in addition to Tauri's prerequisites. On Debian-based systems these include `libasound2-dev`, `libdbus-1-dev` and `pkg-config`.
+
+## Integration checks
+
+The default Rust suite uses synthetic samples and a local mock OBS server. Two live checks are opt-in. Run them individually from `src-tauri`.
+
+- `cargo test live_input -- --ignored` opens a single input matching `TUBER_INPUT` for one second. Choose a unique device name and obtain permission before running.
+- `cargo test live_obs -- --ignored` expects a dedicated OBS instance with an input named Signal at a 0.125 output peak. Set `TUBER_PORT` and `TUBER_PASSWORD` for the test process only.
+
+For a preview isolation check, launch a dedicated Windows test build with WebView2's local debugging port set to 19238 and capture stopped. Run `node tests/panel-smoke.mjs` from the repository root. Close the test instance afterwards.
