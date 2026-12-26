@@ -31,7 +31,7 @@ header,
   align-items: center;
 }
 header {
-  padding: 18px 4%;
+  padding: 18px 3%;
   gap: 16px;
   border-bottom: 1px solid #2a2e3a;
 }
@@ -62,7 +62,7 @@ h1 {
   letter-spacing: -0.6px;
   margin: 0;
 }
-header span {
+header > span {
   margin-left: auto;
   font-size: 13px;
 }
@@ -355,6 +355,79 @@ input[aria-invalid="true"] {
     font-size: 13px;
   }
 }
+.global {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 2%;
+  width: clamp(235px, 31%, 385px);
+  font-size: 14px;
+}
+.global > label {
+  font-weight: 650;
+  color: #c1c7d3;
+}
+.management {
+  position: relative;
+}
+.management summary {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  cursor: pointer;
+  background: var(--secondary);
+}
+.management[open] summary,
+.management summary:hover {
+  color: var(--accent);
+}
+.management > div {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  top: calc(100% + 6px);
+  background: #1b1e29;
+  border: 1px solid #494e60;
+  box-shadow: 0 10px 32px #0008;
+  border-radius: 12px;
+  padding: 5px;
+  width: 155px;
+}
+.management button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+}
+.management button:hover:enabled,
+.management button:focus-visible {
+  background: var(--secondary);
+}
+.management button:last-child {
+  border-top: 1px solid var(--line);
+}
+.global dialog,
+.presets dialog {
+  overflow-wrap: anywhere;
+}
+.shared {
+  flex-basis: 100%;
+  color: #c1c7d3;
+  font-size: 12px;
+}
+@media (max-width: 810px) {
+  header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .global {
+    order: 1;
+    width: 100%;
+    margin: 0;
+  }
+}
 .presets,
 .slot,
 .tools,
@@ -364,18 +437,21 @@ input[aria-invalid="true"] {
   align-items: center;
 }
 .presets {
-  gap: 9px;
-  padding: 18px 3% 0;
-  font-size: 14px;
+  gap: 7px;
+  margin-bottom: 16px;
+  font-size: 13px;
   flex-wrap: wrap;
 }
-.presets label {
+.presets > button {
+  padding: 9px 10px;
+}
+.presets > label {
   font-weight: 650;
   margin-right: 5px;
 }
 .presets select {
   flex: 1;
-  min-width: 140px;
+  min-width: 110px;
 }
 .danger {
   color: #ffa6ae;
@@ -486,7 +562,7 @@ dialog .actions {
     min-height: 300px;
   }
   .page {
-    height: max(300px, calc(100vh - 229px));
+    height: max(355px, calc(100vh - 170px));
   }
 }
 .simulation {
@@ -522,6 +598,18 @@ dialog .actions {
   .thumb {
     height: 42px;
     width: 48px;
+  }
+}
+section > div:first-child {
+  container-type: inline-size;
+}
+@container (max-width: 482px) {
+  .presets select {
+    flex-basis: calc(100% - 90px);
+  }
+  .presets > button {
+    flex: 1;
+    padding-inline: 5px;
   }
 }
 @media (max-width: 760px) {

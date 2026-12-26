@@ -152,7 +152,7 @@ function EffectPresets({ library }: { library: Library }) {
     );
     if (ok) dialog.current?.close();
   }
-  const count = view?.presets.filter((p) => p.effect === profile?.id).length ?? 0;
+  const count = view?.globals.filter((p) => p.effect === profile?.id).length ?? 0;
   return (
     <>
       <div className={css.presets}>
@@ -187,9 +187,7 @@ function EffectPresets({ library }: { library: Library }) {
       <p>
         {profile
           ? count > 1
-            ? "Shared by " +
-              count +
-              " characters. Copy before editing to change only this character."
+            ? "Shared by " + count + " presets. Copy before editing to change only this preset."
             : "Changes save to this effect preset."
           : "Editing Default creates a new Custom effect preset."}
       </p>
@@ -202,9 +200,7 @@ function EffectPresets({ library }: { library: Library }) {
         >
           <h2 id="effect-heading">{mode} effect preset</h2>
           {mode === "Delete" ? (
-            <p>
-              Delete “{profile?.name}”? Every character using it will return to Default effects.
-            </p>
+            <p>Delete “{profile?.name}”? Every preset using it will return to Default effects.</p>
           ) : (
             <label>
               Effect preset name

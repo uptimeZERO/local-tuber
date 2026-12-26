@@ -18,7 +18,8 @@ fn open(root: &Path) -> Library {
 }
 fn change(lib: &Library, edit: Edit) -> Result<View> {
     let active = lib.view().book.current().id.clone();
-    lib.edit(&active, edit).map(|(view, _)| view)
+    lib.edit(&active, &lib.view().book.global().id, edit)
+        .map(|(view, _)| view)
 }
 fn import(lib: &Library) -> String {
     let original = lib.root.join("example.png");
@@ -38,6 +39,122 @@ fn import(lib: &Library) -> String {
     url
 }
 #[test]
+fn migrate_old_pairs_with_the_active_thresholds() {
+    let temp = tempfile::tempdir().unwrap();
+    let old = serde_json::json!({
+    "version":1,"active":1,"port":17991,
+    "effects":[{"id":"fx","name":"Glow","settings":Effects::default()}],
+    "presets":[
+      {"id":"a","name":"First","art":Art::default(),"thresholds":Thresholds::default()},
+      {"id":"b","name":"Second","effect":"fx","art":Art::default(),"thresholds":{"start":-25,"stop":-40,"hold":320}}
+    ]});
+    fs::write(temp.path().join("presets.json"), old.to_string()).unwrap();
+    let lib = open(temp.path());
+    let book = lib.view().book;
+    assert_eq!(book.global().name, "Second");
+    assert_eq!(book.current().id, "b");
+    assert_eq!(book.global().effect.as_deref(), Some("fx"));
+    let first = change(
+        &lib,
+        Edit::SwitchGlobal {
+            id: book.globals[0].id.clone(),
+        },
+    )
+    .unwrap()
+    .book;
+    assert_eq!(first.current().id, "a");
+    assert_eq!(first.profile(), None);
+    assert_eq!(first.thresholds.hold, 320);
+    lib.flush(None).unwrap();
+    let reopened = open(temp.path()).view().book;
+    assert_eq!(reopened.version, 2);
+    assert_eq!(reopened.thresholds.start, -25);
+    assert_eq!(reopened.globals[1].effect.as_deref(), Some("fx"));
+}
+
+#[test]
+fn globals_share_libraries_and_keep_independent_pairings() {
+    let temp = tempfile::tempdir().unwrap();
+    let lib = open(temp.path());
+    assert!(change(&lib, Edit::DeleteGlobal).is_err());
+    change(&lib, Edit::Create { name: "Cat".into() }).unwrap();
+    let first = change(
+        &lib,
+        Edit::CopyEffect {
+            name: "Glow".into(),
+        },
+    )
+    .unwrap()
+    .book;
+    let new = change(
+        &lib,
+        Edit::CreateGlobal {
+            name: "Other".into(),
+        },
+    )
+    .unwrap()
+    .book;
+    assert_eq!(new.current().name, "Default");
+    assert_eq!(new.profile(), None);
+    assert_eq!(new.effects.len(), 1);
+    assert_eq!(new.presets.len(), 2);
+    change(
+        &lib,
+        Edit::Switch {
+            id: first.current().id.clone(),
+        },
+    )
+    .unwrap();
+    assert!(lib
+        .edit(&first.current().id, &first.global().id, Edit::Delete)
+        .is_err());
+    change(
+        &lib,
+        Edit::ChooseEffect {
+            id: first.global().effect.clone(),
+        },
+    )
+    .unwrap();
+    let copy = change(
+        &lib,
+        Edit::DuplicateGlobal {
+            name: "Copy".into(),
+        },
+    )
+    .unwrap()
+    .book;
+    assert_eq!(copy.current().id, first.current().id);
+    assert_eq!(copy.global().effect, first.global().effect);
+    change(&lib, Edit::ChooseEffect { id: None }).unwrap();
+    let restored = change(
+        &lib,
+        Edit::SwitchGlobal {
+            id: first.global().id.clone(),
+        },
+    )
+    .unwrap()
+    .book;
+    assert_eq!(restored.global().effect, first.global().effect);
+    assert!(change(
+        &lib,
+        Edit::RenameGlobal {
+            name: " other ".into()
+        }
+    )
+    .is_err());
+    let deleted = change(&lib, Edit::DeleteGlobal).unwrap().book;
+    assert_eq!(deleted.effects.len(), 1);
+    assert_eq!(deleted.presets.len(), 2);
+    change(&lib, Edit::DeleteEffect).unwrap();
+    let fallback = change(&lib, Edit::Delete).unwrap().book;
+    assert!(fallback
+        .globals
+        .iter()
+        .all(|g| g.character == new.current().id && g.effect.is_none()));
+    assert!(fallback.valid());
+}
+
+#[test]
 fn legacy_characters_load_with_default_effects() {
     let temp = tempfile::tempdir().unwrap();
     let lib = open(temp.path());
@@ -51,6 +168,9 @@ fn legacy_characters_load_with_default_effects() {
     .unwrap()
     .book;
     let mut legacy = serde_json::json!(book);
+    legacy["version"] = 1.into();
+    legacy.as_object_mut().unwrap().remove("globals");
+    legacy["presets"][0]["thresholds"] = serde_json::json!(book.thresholds);
     legacy.as_object_mut().unwrap().remove("effects");
     legacy["presets"][0]
         .as_object_mut()
@@ -62,7 +182,7 @@ fn legacy_characters_load_with_default_effects() {
     let restored = open(temp.path()).view().book;
     assert_eq!(restored.current().name, "Original");
     assert_eq!(restored.port, 18765);
-    assert!(restored.current().effect.is_none());
+    assert!(restored.global().effect.is_none());
     assert_eq!(
         serde_json::json!(restored.settings()),
         serde_json::json!(Effects::default())
@@ -112,7 +232,7 @@ fn default_effects_are_protected_and_custom_profiles_survive_restart() {
     )
     .unwrap();
     let deleted = change(&lib, Edit::DeleteEffect).unwrap().book;
-    assert!(deleted.presets.iter().all(|p| p.effect.is_none()));
+    assert!(deleted.globals.iter().all(|p| p.effect.is_none()));
     assert_eq!(deleted.effects.len(), 2);
 }
 
@@ -168,13 +288,13 @@ fn duplicate_restore_clear_and_collect() {
     lib.flush(None).unwrap();
     assert!(file.exists());
     change(&lib, Edit::Switch { id }).unwrap();
-    assert_eq!(lib.thresholds().start, -30);
+    assert!(lib.thresholds() == settings);
     change(&lib, Edit::Delete).unwrap();
     lib.flush(None).unwrap();
     assert!(!file.exists());
     change(&lib, Edit::Create { name: "New".into() }).unwrap();
     assert_eq!(lib.view().book.current().art, Art::default());
-    assert!(lib.thresholds() == Thresholds::default());
+    assert!(lib.thresholds() == settings);
 }
 #[test]
 fn rejects_invalid_and_restores_default() {

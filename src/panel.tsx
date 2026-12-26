@@ -79,6 +79,7 @@ function Panel() {
           <i />
         </div>
         <h1>Local Tuber</h1>
+        <Presets library={library} global />
         <span role="status" className={error ? css.error : css.status}>
           {error ? "Server offline" : url ? "Server online" : "Starting…"}
         </span>
@@ -86,7 +87,6 @@ function Panel() {
           {copy}
         </button>
       </header>
-      <Presets library={library} />
       {library.error && (
         <p className={css.error} role="alert">
           {library.error}
@@ -94,6 +94,7 @@ function Panel() {
       )}
       <section>
         <div>
+          <Presets library={library} />
           <div className={css.stage}>
             {library.current && (
               <Avatar
@@ -250,11 +251,11 @@ function Panel() {
             className={css.page}
           >
             <Activity mode={page === "audio" ? "visible" : "hidden"}>
-              {audio && library.current ? (
+              {audio && library.view ? (
                 <AudioControls
                   key={audio.settings.mode}
                   audio={audio}
-                  limits={library.current.thresholds}
+                  limits={library.view.thresholds}
                   onThresholds={(value) => void library.edit({ type: "thresholds", value })}
                 />
               ) : (

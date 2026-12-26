@@ -48,22 +48,52 @@ fn filename(url: &str) -> Option<&str> {
 
 #[derive(Clone, Serialize, Deserialize)]
 struct Preset {
-    #[serde(default)]
-    effect: Option<String>,
     id: String,
     name: String,
     art: Art,
-    thresholds: Thresholds,
+}
+impl Preset {
+    fn new(name: String) -> Self {
+        Self {
+            id: Uuid::new_v4().to_string(),
+            name,
+            art: Art::default(),
+        }
+    }
+}
+#[derive(Clone, Serialize, Deserialize)]
+struct Global {
+    id: String,
+    name: String,
+    character: String,
+    effect: Option<String>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 struct Book {
-    #[serde(default)]
+    version: u8,
+    port: u16,
+    active: usize,
+    globals: Vec<Global>,
+    presets: Vec<Preset>,
     effects: Vec<Profile>,
+    thresholds: Thresholds,
+}
+#[derive(Deserialize)]
+struct LegacyPreset {
+    #[serde(flatten)]
+    character: Preset,
+    thresholds: Thresholds,
+    effect: Option<String>,
+}
+#[derive(Deserialize)]
+struct LegacyBook {
     version: u8,
     #[serde(default = "default_port")]
     port: u16,
     active: usize,
-    presets: Vec<Preset>,
+    presets: Vec<LegacyPreset>,
+    #[serde(default)]
+    effects: Vec<Profile>,
 }
 fn default_port() -> u16 {
     17831
@@ -71,6 +101,11 @@ fn default_port() -> u16 {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Edit {
+    CreateGlobal { name: String },
+    DuplicateGlobal { name: String },
+    RenameGlobal { name: String },
+    SwitchGlobal { id: String },
+    DeleteGlobal,
     Effects { settings: Box<Effects> },
     ChooseEffect { id: Option<String> },
     CopyEffect { name: String },
@@ -92,25 +127,69 @@ pub enum Slot {
 }
 impl Book {
     fn new(thresholds: Thresholds) -> Self {
+        let character = Preset::new("Default".into());
         Self {
-            effects: vec![],
-            version: 1,
+            version: 2,
             port: default_port(),
             active: 0,
-            presets: vec![Preset {
-                effect: None,
+            thresholds,
+            globals: vec![Global {
                 id: Uuid::new_v4().to_string(),
                 name: "Default".into(),
-                art: Art::default(),
-                thresholds,
+                character: character.id.clone(),
+                effect: None,
             }],
+            presets: vec![character],
+            effects: vec![],
         }
     }
+    fn load(data: &[u8]) -> Option<Self> {
+        if let Ok(book) = serde_json::from_slice::<Self>(data) {
+            return Some(book);
+        }
+        let old: LegacyBook = serde_json::from_slice(data).ok()?;
+        if old.version != 1 {
+            return None;
+        }
+        // Preserve the old pairings and use the last active detection settings app-wide.
+        let thresholds = old.presets.get(old.active)?.thresholds;
+        let (presets, globals) = old
+            .presets
+            .into_iter()
+            .map(|p| {
+                let global = Global {
+                    id: Uuid::new_v4().to_string(),
+                    name: p.character.name.clone(),
+                    character: p.character.id.clone(),
+                    effect: p.effect,
+                };
+                (p.character, global)
+            })
+            .unzip();
+        Some(Self {
+            version: 2,
+            port: old.port,
+            active: old.active,
+            thresholds,
+            globals,
+            presets,
+            effects: old.effects,
+        })
+    }
+    fn global(&self) -> &Global {
+        &self.globals[self.active]
+    }
+    fn character_index(&self) -> usize {
+        self.presets
+            .iter()
+            .position(|p| p.id == self.global().character)
+            .expect("validated character reference")
+    }
     fn current(&self) -> &Preset {
-        &self.presets[self.active]
+        &self.presets[self.character_index()]
     }
     fn profile(&self) -> Option<usize> {
-        let id = self.current().effect.as_ref()?;
+        let id = self.global().effect.as_ref()?;
         self.effects.iter().position(|p| &p.id == id)
     }
     fn settings(&self) -> Effects {
@@ -136,14 +215,17 @@ impl Book {
     }
     fn add_effect(&mut self, name: String, settings: Effects) {
         let id = Uuid::new_v4().to_string();
-        self.presets[self.active].effect = Some(id.clone());
+        self.globals[self.active].effect = Some(id.clone());
         self.effects.push(Profile { id, name, settings })
     }
     fn valid(&self) -> bool {
         let mut ids = HashSet::new();
         let mut profile_ids = HashSet::new();
         let mut names = HashSet::new();
-        self.version == 1
+        let mut global_ids = HashSet::new();
+        let mut global_names = HashSet::new();
+        self.version == 2
+            && self.thresholds.valid()
             && self.effects.iter().all(|p| {
                 !p.id.is_empty()
                     && profile_ids.insert(&p.id)
@@ -153,15 +235,22 @@ impl Book {
                     && p.settings.valid()
             })
             && self.port > 0
-            && self.active < self.presets.len()
+            && self.active < self.globals.len()
             && self.presets.iter().all(|p| {
                 ids.insert(&p.id)
-                    && p.effect.as_ref().is_none_or(|id| profile_ids.contains(id))
+                    && !p.id.is_empty()
                     && !p.name.trim().is_empty()
-                    && p.thresholds.valid()
                     && p.art.sources().all(|s| {
                         matches!(s.as_str(), "cat-idle" | "cat-speaking") || filename(s).is_some()
                     })
+            })
+            && self.globals.iter().all(|g| {
+                !g.id.is_empty()
+                    && global_ids.insert(&g.id)
+                    && !g.name.trim().is_empty()
+                    && global_names.insert(g.name.to_lowercase())
+                    && ids.contains(&g.character)
+                    && g.effect.as_ref().is_none_or(|id| profile_ids.contains(id))
             })
     }
     fn registered(&self) -> impl Iterator<Item = &String> {
@@ -170,20 +259,78 @@ impl Book {
             .flat_map(|p| p.art.sources())
             .filter(|s| filename(s).is_some())
     }
-    fn name(&self, raw: &str, rename: bool) -> Result<String> {
+    fn name(&self, raw: &str, rename: bool, global: bool) -> Result<String> {
         let n = raw.trim();
         if n.is_empty() || n.chars().count() > 48 || n.chars().any(char::is_control) {
             return Err("Use a preset name between 1 and 48 characters.");
         }
-        if self.presets.iter().enumerate().any(|(i, p)| {
-            (!rename || i != self.active) && p.name.to_lowercase() == n.to_lowercase()
-        }) {
+        let duplicate = |name: &str, id: &str, selected: &str| {
+            (!rename || id != selected) && name.to_lowercase() == n.to_lowercase()
+        };
+        let taken = if global {
+            self.globals
+                .iter()
+                .any(|g| duplicate(&g.name, &g.id, &self.global().id))
+        } else {
+            self.presets
+                .iter()
+                .any(|p| duplicate(&p.name, &p.id, &self.global().character))
+        };
+        if taken {
             return Err("A preset with that name already exists.");
         }
         Ok(n.into())
     }
     fn apply(&mut self, edit: Edit) -> Result<()> {
+        let index = self.character_index();
         match edit {
+            Edit::CreateGlobal { ref name } | Edit::DuplicateGlobal { ref name } => {
+                let name = self.name(name, false, true)?;
+                let (character, effect) = if matches!(edit, Edit::DuplicateGlobal { .. }) {
+                    (
+                        self.global().character.clone(),
+                        self.global().effect.clone(),
+                    )
+                } else {
+                    let character = if let Some(p) = self
+                        .presets
+                        .iter()
+                        .find(|p| p.name.eq_ignore_ascii_case("Default"))
+                    {
+                        p.id.clone()
+                    } else {
+                        let p = Preset::new("Default".into());
+                        let id = p.id.clone();
+                        self.presets.push(p);
+                        id
+                    };
+                    (character, None)
+                };
+                self.active = self.globals.len();
+                self.globals.push(Global {
+                    id: Uuid::new_v4().to_string(),
+                    name,
+                    character,
+                    effect,
+                });
+            }
+            Edit::RenameGlobal { name } => {
+                self.globals[self.active].name = self.name(&name, true, true)?
+            }
+            Edit::SwitchGlobal { id } => {
+                self.active = self
+                    .globals
+                    .iter()
+                    .position(|p| p.id == id)
+                    .ok_or("Unknown global preset.")?
+            }
+            Edit::DeleteGlobal => {
+                if self.globals.len() == 1 {
+                    return Err("Keep at least one global preset.");
+                }
+                self.globals.remove(self.active);
+                self.active = self.active.min(self.globals.len() - 1);
+            }
             Edit::Effects { settings } => {
                 if !settings.valid() {
                     return Err(
@@ -209,7 +356,7 @@ impl Book {
                 {
                     return Err("Unknown effect preset.");
                 }
-                self.presets[self.active].effect = id;
+                self.globals[self.active].effect = id;
             }
             Edit::CopyEffect { name } => {
                 self.add_effect(self.effect_name(&name, None)?, self.settings())
@@ -223,41 +370,45 @@ impl Book {
                     .effects
                     .remove(self.profile().ok_or("Default is protected.")?)
                     .id;
-                for preset in &mut self.presets {
+                for preset in &mut self.globals {
                     if preset.effect.as_ref() == Some(&id) {
                         preset.effect = None
                     }
                 }
             }
             Edit::Create { ref name } | Edit::Duplicate { ref name } => {
-                let name = self.name(name, false)?;
+                let name = self.name(name, false, false)?;
                 let mut preset = if matches!(edit, Edit::Duplicate { .. }) {
                     self.current().clone()
                 } else {
-                    Self::new(Thresholds::default()).presets.remove(0)
+                    Preset::new(name.clone())
                 };
                 preset.id = Uuid::new_v4().to_string();
                 preset.name = name;
-                self.active = self.presets.len();
+                self.globals[self.active].character = preset.id.clone();
                 self.presets.push(preset)
             }
-            Edit::Rename { name } => self.presets[self.active].name = self.name(&name, true)?,
+            Edit::Rename { name } => self.presets[index].name = self.name(&name, true, false)?,
             Edit::Switch { id } => {
-                self.active = self
-                    .presets
-                    .iter()
-                    .position(|p| p.id == id)
-                    .ok_or("Preset no longer exists.")?
+                if !self.presets.iter().any(|p| p.id == id) {
+                    return Err("Unknown character.");
+                }
+                self.globals[self.active].character = id;
             }
             Edit::Delete => {
                 if self.presets.len() == 1 {
                     return Err("Keep at least one preset.");
                 }
-                self.presets.remove(self.active);
-                self.active = self.active.min(self.presets.len() - 1);
+                let removed = self.presets.remove(index);
+                let replacement = &self.presets[0].id;
+                for g in &mut self.globals {
+                    if g.character == removed.id {
+                        g.character.clone_from(replacement)
+                    }
+                }
             }
             Edit::Set { slot, url } => {
-                let art = &mut self.presets[self.active].art;
+                let art = &mut self.presets[index].art;
                 match slot {
                     Slot::Idle => art.idle = url,
                     Slot::Speaking => art.speaking = url,
@@ -267,7 +418,7 @@ impl Book {
                 if !value.valid() {
                     return Err("Stop must be lower than Start.");
                 }
-                self.presets[self.active].thresholds = value;
+                self.thresholds = value;
             }
         }
         Ok(())
@@ -298,7 +449,7 @@ impl Library {
         let path = root.join("presets.json");
         let loaded = fs::read(&path)
             .ok()
-            .and_then(|data| serde_json::from_slice::<Book>(&data).ok())
+            .and_then(|data| Book::load(&data))
             .filter(Book::valid);
         let dirty = loaded.is_none();
         if dirty && path.exists() {
@@ -325,7 +476,7 @@ impl Library {
         }
     }
     pub fn thresholds(&self) -> Thresholds {
-        self.inner.lock().unwrap().book.current().thresholds
+        self.inner.lock().unwrap().book.thresholds
     }
     pub fn port(&self) -> u16 {
         self.inner.lock().unwrap().book.port
@@ -379,9 +530,9 @@ impl Library {
             folder: self.root.join("media"),
         }
     }
-    fn edit(&self, active: &str, edit: Edit) -> Result<(View, u64)> {
+    fn edit(&self, active: &str, global: &str, edit: Edit) -> Result<(View, u64)> {
         let mut state = self.inner.lock().unwrap();
-        if state.book.current().id != active {
+        if state.book.current().id != active || state.book.global().id != global {
             return Err("Preset changed. Try again.");
         }
         if let Edit::Set { url: Some(url), .. } = &edit {
@@ -532,19 +683,13 @@ pub fn edit_preset(
     library: State<Library>,
     audio: State<Audio>,
     active: String,
+    global: String,
     edit: Edit,
 ) -> Result<View> {
-    let sync = matches!(
-        edit,
-        Edit::Thresholds { .. }
-            | Edit::Switch { .. }
-            | Edit::Create { .. }
-            | Edit::Duplicate { .. }
-            | Edit::Delete
-    );
-    let (view, generation) = library.edit(&active, edit)?;
+    let sync = matches!(edit, Edit::Thresholds { .. });
+    let (view, generation) = library.edit(&active, &global, edit)?;
     if sync {
-        audio.set_thresholds(view.book.current().thresholds);
+        audio.set_thresholds(view.book.thresholds);
     }
     let lib = library.inner().clone();
     tauri::async_runtime::spawn(async move {

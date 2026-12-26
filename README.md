@@ -7,7 +7,7 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.4.1**
+**Windows x64 preview · 0.4.2**
 
 Start with the built-in cat or bring your own artwork. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
@@ -19,7 +19,7 @@ That felt like a lot to ask for something so simple. So I built Local Tuber. I w
 
 ## Get started
 
-1. Run `Local Tuber_0.4.1_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.4.2_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. Under the preview, choose **Replace** for each pose or keep the built-in cat. Select **Test speaking** to check the second pose.
 4. When you see **Server online**, select **Copy overlay URL**.
@@ -44,17 +44,23 @@ Each file can be up to 256 MiB. For consistent alignment, export both poses on t
 
 **Clear** removes one pose. If Speaking is empty, the idle pose stays visible when you talk. Clearing both slots makes the overlay transparent.
 
-## Save and switch characters
+## Save and switch presets
 
-Choose **+ New** for the built-in cat and default sensitivity, or **Duplicate** to copy the current artwork and detection settings. Use the preset menu to switch characters. **Rename** and **Delete** apply to the selected preset. At least one preset must remain.
+Use **Preset** in the header to switch your character and effects together. Open **…** beside it to create, duplicate, rename or delete a global preset. **+ New** starts with the Default character and Default effects. **Duplicate** starts with the current pairing. Deleting a global preset keeps both items in your library.
 
-Local Tuber saves changes automatically and reopens your last preset. Each preset keeps its own poses, start and stop levels, and hold time. Your microphone, OBS connection and overlay URL stay the same across presets.
+Choose a **Character** above the preview and an effect preset under **Effects**. Both lists are available in every global preset. Local Tuber saves your selections automatically and reopens the last preset you used.
+
+For example, duplicate your usual preset and call it “Quiet stream”. Keep the same character and choose a gentler effect preset. You can switch between the two without changing your artwork.
+
+**Shared artwork.** Changes to a character appear in every preset using it. Choose **Duplicate** above the preview to make an independent copy, or **+ New** to start with the built-in cat.
+
+**Audio settings.** Start, Stop and Hold apply across the app, along with your input, OBS connection and overlay URL. When upgrading from 0.4.1 or earlier, each saved character keeps its previous pairing as a global preset. The last active character’s detection settings become the app-wide values.
 
 ## Animate your avatar
 
 Open **Effects** beside the preview. **Default** dims the idle pose to 70% brightness, crossfades for 100 ms in both directions and adds a gentle 250 ms bounce when you start speaking. Your first edit creates a **Custom** effect preset and leaves Default intact.
 
-Each character remembers its selected effect preset. Duplicating a character shares that preset. Use **Copy** in Effects before editing if you want a separate version. Deleting an effect preset returns every character using it to Default.
+Editing a custom effect preset updates every global preset that uses it. Choose **Copy** in Effects before editing if you want a separate version. Deleting an effect preset returns its users to Default effects.
 
 | State                           | What you can adjust                                                                                                                                        |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |

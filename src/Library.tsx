@@ -6,10 +6,27 @@ import type { Effects, Profile } from "./motion";
 import { Media, source, checkMedia, type Art } from "./Media";
 import css from "./Panel.module.css";
 
-type Preset = { name: string; id: string; art: Art; thresholds: Thresholds; effect: string | null };
-type View = { presets: Preset[]; active: number; folder: string; effects: Profile[] };
-type Command = "Create" | "Duplicate" | "Rename" | "Delete";
+type Preset = { name: string; id: string; art: Art };
+type GlobalPreset = { name: string; id: string; character: string; effect: string | null };
+type View = {
+  globals: GlobalPreset[];
+  thresholds: Thresholds;
+  presets: Preset[];
+  active: number;
+  folder: string;
+  effects: Profile[];
+};
+const operations = {
+  Create: ["create", "createGlobal"],
+  Duplicate: ["duplicate", "duplicateGlobal"],
+  Rename: ["rename", "renameGlobal"],
+  Delete: ["delete", "deleteGlobal"],
+} as const;
+type Command = keyof typeof operations;
 type Edit =
+  | { type: "createGlobal" | "duplicateGlobal" | "renameGlobal"; name: string }
+  | { type: "deleteGlobal" }
+  | { type: "switchGlobal"; id: string }
   | { type: "effects"; settings: Effects }
   | { type: "chooseEffect"; id: string | null }
   | { type: "copyEffect" | "renameEffect"; name: string }
@@ -34,13 +51,18 @@ export function useLibrary() {
       void sub.then((stop) => stop());
     };
   }, []);
-  const current = view?.presets[view.active];
-  const profile = view?.effects.find((p) => p.id === current?.effect);
+  const selection = view?.globals[view.active];
+  const current = view?.presets.find((p) => p.id === selection?.character);
+  const profile = view?.effects.find((p) => p.id === selection?.effect);
   const resolve = (url: string) => convertFileSrc(view!.folder + "/" + url.slice("/media/".length));
   async function edit(edit: Edit) {
     const ticket = ++counter.current;
     try {
-      const updated = await invoke<View>("edit_preset", { active: current?.id, edit });
+      const updated = await invoke<View>("edit_preset", {
+        active: current?.id,
+        global: selection?.id,
+        edit,
+      });
       if (ticket === counter.current) {
         setView(updated);
         report("");
@@ -51,71 +73,127 @@ export function useLibrary() {
       return false;
     }
   }
-  return { current, view, edit, error, report, resolve, profile };
+  return { selection, current, view, edit, error, report, resolve, profile };
 }
 export type Library = ReturnType<typeof useLibrary>;
 
-export function Presets({ library }: { library: Library }) {
-  const { view, current, edit, report, error } = library;
+export function Presets({ library, global = false }: { library: Library; global?: boolean }) {
+  const { view, current, selection, edit, report, error } = library;
   const [dialog, setDialog] = useState<Command>("Create");
   const [name, setName] = useState("");
   const modal = useRef<HTMLDialogElement>(null);
-  if (!view || !current) return null;
+  const actions = useRef<HTMLDetailsElement>(null);
+  const selected = global ? selection : current;
+  if (!view || !selected) return null;
+  const choices = global ? view.globals : view.presets;
+  const kind = global ? "global preset" : "character";
+  const id = global ? "global-preset" : "character";
+  const uses = view.globals.filter((g) => g.character === selected.id).length;
+  const replacement = view.presets.find((p) => p.id !== selected.id);
+  function closeActions() {
+    if (actions.current?.open) {
+      actions.current.open = false;
+      actions.current.querySelector("summary")?.focus();
+    }
+  }
   function open(action: Command) {
+    closeActions();
     report("");
     setDialog(action);
     setName(
-      action === "Rename" ? current!.name : action === "Duplicate" ? current!.name + " copy" : "",
+      action === "Rename"
+        ? selected!.name
+        : action === "Duplicate"
+          ? Array.from(selected!.name).slice(0, 43).join("") + " copy"
+          : "",
     );
     modal.current?.showModal();
   }
   async function submit() {
-    const command: Edit =
-      dialog === "Delete"
-        ? { type: "delete" }
-        : {
-            type: dialog === "Create" ? "create" : dialog === "Duplicate" ? "duplicate" : "rename",
-            name,
-          };
+    const type = operations[dialog][global ? 1 : 0];
+    const command: Edit = type === "delete" || type === "deleteGlobal" ? { type } : { type, name };
     if (await edit(command)) modal.current?.close();
   }
+  const buttons = (Object.keys(operations) as Command[]).map((action) => (
+    <button
+      key={action}
+      className={action === "Delete" ? css.danger : css.secondary}
+      disabled={action === "Delete" && choices.length === 1}
+      onClick={() => open(action)}
+    >
+      {action === "Create" ? "+ New" : action}
+    </button>
+  ));
   return (
-    <div className={css.presets}>
-      <label htmlFor="preset">Character</label>
+    <div className={global ? css.global : css.presets}>
+      <label htmlFor={id}>{global ? "Preset" : "Character"}</label>
       <select
-        id="preset"
-        value={current.id}
-        onChange={(e) => void edit({ type: "switch", id: e.target.value })}
+        id={id}
+        aria-label={global ? "Global preset" : "Character"}
+        value={selected.id}
+        onChange={(e) =>
+          void edit({ type: global ? "switchGlobal" : "switch", id: e.target.value })
+        }
       >
-        {view.presets.map((p) => (
-          <option value={p.id} key={p.id}>
+        {choices.map((p) => (
+          <option key={p.id} value={p.id}>
             {p.name}
           </option>
         ))}
       </select>
-      {(["Create", "Duplicate", "Rename", "Delete"] as const).map((action) => (
-        <button
-          key={action}
-          className={action === "Delete" ? css.danger : css.secondary}
-          disabled={action === "Delete" && view.presets.length === 1}
-          onClick={() => open(action)}
+      {global ? (
+        <details
+          ref={actions}
+          className={css.management}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") closeActions();
+          }}
         >
-          {action === "Create" ? "+ New" : action}
-        </button>
-      ))}
-      <dialog ref={modal} aria-labelledby="preset-title" onClose={() => report("")}>
+          <summary aria-label="Manage global presets" title="Manage global presets">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+              <circle cx="4" cy="10" r="1.7" />
+              <circle cx="10" cy="10" r="1.7" />
+              <circle cx="16" cy="10" r="1.7" />
+            </svg>
+          </summary>
+          <div>{buttons}</div>
+        </details>
+      ) : (
+        buttons
+      )}
+      {!global && uses > 1 && (
+        <small className={css.shared}>
+          Shared by {uses} presets. Duplicate before editing to change only this preset.
+        </small>
+      )}
+      <dialog ref={modal} aria-labelledby={id + "-title"} onClose={() => report("")}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          <h2 id="preset-title">{dialog} preset</h2>
+          <h2 id={id + "-title"}>
+            {dialog} {kind}
+          </h2>
           {dialog === "Delete" ? (
-            <p>Delete “{current.name}” and its settings? This cannot be undone.</p>
+            <p>
+              Delete “{selected.name}”?{" "}
+              {global ? (
+                "Its character and effects will stay in your library."
+              ) : (
+                <>
+                  All presets using this character will switch to “{replacement?.name}”. This cannot
+                  be undone.
+                </>
+              )}
+            </p>
           ) : (
             <label>
-              Preset name
+              {global ? "Preset name" : "Character name"}
               <input
                 autoFocus
                 required
@@ -126,7 +204,17 @@ export function Presets({ library }: { library: Library }) {
             </label>
           )}
           {dialog === "Create" && (
-            <p>Starts with the built-in cat and default detection settings.</p>
+            <p>
+              {global
+                ? "Starts with the Default character and Default effects."
+                : "Starts with the built-in cat. Your effects stay selected."}
+            </p>
+          )}
+          {dialog === "Duplicate" && global && (
+            <p>
+              Uses the same character and effect preset. You can change either selection
+              independently.
+            </p>
           )}
           {error && (
             <p role="alert" className={css.error}>
