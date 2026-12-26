@@ -29,7 +29,7 @@ type Edit =
   | { type: "switchGlobal"; id: string }
   | { type: "effects"; settings: Effects }
   | { type: "chooseEffect"; id: string | null }
-  | { type: "copyEffect" | "renameEffect"; name: string }
+  | { type: "createEffect" | "copyEffect" | "renameEffect"; name: string }
   | { type: "deleteEffect" }
   | { type: "create" | "duplicate" | "rename"; name: string }
   | { type: "delete" }

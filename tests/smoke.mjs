@@ -77,10 +77,45 @@ try {
   console.log("Missing artwork, failed replacement, transparency and reconnect fallback passed");
 
   const effects = JSON.parse(readFileSync(new URL("../src/effects.json", import.meta.url)));
-  effects.active.shake = { base: 20, enabled: true, influence: 20 };
+  effects.active.push({
+    kind: "shake",
+    amount: { base: 20, enabled: true, influence: 20 },
+    speed: { base: 100, enabled: false, influence: 20 },
+    phase: 0,
+  });
   effects.enter.time.base = 1800;
   effects.exit.time = { base: 500, enabled: true, influence: 100 };
   effects.exit.bounce.base = 15;
+  const cycles = await fixture.evaluate(async (settings) => {
+    const loop = (kind, phase, base) => ({
+      kind,
+      phase,
+      amount: { base: 20, enabled: false, influence: 0 },
+      speed: { base, enabled: kind === "breath", influence: 25 },
+    });
+    settings.idle = [loop("breath", 50, 100), loop("float", 0, 175)];
+    const frame = () =>
+      new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    window.feed.onopen();
+    window.feed.onmessage({
+      data: JSON.stringify({ revision: 1, speaking: false, drive: 0, effects: settings }),
+    });
+    await frame();
+    const anim = (kind) => document.querySelector('[data-loop="' + kind + '"]').getAnimations()[0];
+    const breath = anim("breath");
+    const initial = breath.currentTime;
+    breath.pause();
+    breath.currentTime = 4200;
+    window.feed.drive({ data: "100" });
+    await frame();
+    return [
+      initial >= 1800,
+      breath.currentTime === 4200,
+      breath.playbackRate,
+      anim("float").playbackRate,
+    ];
+  }, effects);
+  assert.deepEqual(cycles, [true, true, 1.25, 1.75]);
   const result = await fixture.evaluate(async (effects) => {
     const animations = [];
     const animate = Element.prototype.animate;
@@ -100,7 +135,10 @@ try {
     const media = [...document.images];
     await send(2, true, 50);
     await send(2, true, 50);
-    effects.active.brightness.base = 110;
+    effects.active.push({
+      kind: "brightness",
+      amount: { base: 110, enabled: false, influence: 20 },
+    });
     await send(3, true, 50);
     const avatar = document.querySelector('[role="img"]');
     const shake = () => Number.parseFloat(avatar.style.getPropertyValue("--shake")).toFixed(2);

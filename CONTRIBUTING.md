@@ -32,7 +32,7 @@ The browser smoke test expects a fresh profile with the built-in cat. Set `TUBER
 
 ## Effects
 
-`src/effects.json` defines the protected Default settings for both Rust and TypeScript. A null effect ID selects Default. Keep Rust validation, the editor ranges and the renderer limits consistent when adding controls.
+`src/effects.json` defines the protected Default settings for both Rust and TypeScript. A null effect ID selects Default. Idle and Active each store an ordered list of effects with unique kinds. On load, the Rust deserializer converts older fixed controls into rows and transfers movement speed to each configured loop. A phase is a percentage of a cycle and has no mic input. Both transition states retain the existing fixed controls. Keep Rust validation, the editor ranges and the renderer limits consistent when adding controls.
 
 Rust converts input peaks to an integer from 0 to 100 when a preset uses mic influence. Speaking edges and settings changes increment the revision and publish complete snapshots. Between revisions, the server sends only changed levels in named `drive` events, normally at most once every 30 ms. Each new connection starts with a complete snapshot. The desktop receives the same speaking flag and level via `effect-frame`. Both renderers update CSS properties without rerendering media on each sample. The preview test has its own signal and never writes to the server.
 
@@ -43,4 +43,4 @@ The default Rust suite uses synthetic samples and a local mock OBS server. Two l
 - `cargo test live_input -- --ignored` opens a single input matching `TUBER_INPUT` for one second. Choose a unique device name and obtain permission before running.
 - `cargo test live_obs -- --ignored` expects a dedicated OBS instance with an input named Signal at a 0.125 output peak. Set `TUBER_PORT` and `TUBER_PASSWORD` for the test process only.
 
-For a preview isolation check, launch a dedicated Windows test build with WebView2's local debugging port set to 19238 and capture stopped. Run `node tests/panel-smoke.mjs` from the repository root. Close the test instance afterwards.
+For preview isolation and effect drawer checks, launch a dedicated Windows test build with WebView2's local debugging port set to 19238 and capture stopped. Run `node tests/panel-smoke.mjs` from the repository root. The suite creates and removes a test effect preset. Set `TUBER_OVERLAY_PORT` if this test instance uses a different port. Close the test instance afterwards.

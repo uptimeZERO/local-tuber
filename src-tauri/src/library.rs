@@ -108,6 +108,7 @@ pub enum Edit {
     DeleteGlobal,
     Effects { settings: Box<Effects> },
     ChooseEffect { id: Option<String> },
+    CreateEffect { name: String },
     CopyEffect { name: String },
     RenameEffect { name: String },
     DeleteEffect,
@@ -357,6 +358,9 @@ impl Book {
                     return Err("Unknown effect preset.");
                 }
                 self.globals[self.active].effect = id;
+            }
+            Edit::CreateEffect { name } => {
+                self.add_effect(self.effect_name(&name, None)?, Effects::blank())
             }
             Edit::CopyEffect { name } => {
                 self.add_effect(self.effect_name(&name, None)?, self.settings())

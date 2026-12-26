@@ -146,7 +146,7 @@ fn meters_watchdog_and_reconnect() {
     let mut w = worker(dir.path());
     w.feed.send_modify(|s| {
         let mut settings = json!(s.effects);
-        settings["active"]["shake"]["enabled"] = true.into();
+        settings["active"]=json!([{"kind":"shake","amount":{"base":20,"enabled":true,"influence":20},"speed":{"base":100,"enabled":false,"influence":20},"phase":0}]);
         s.effects = serde_json::from_value(settings).unwrap();
     });
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();

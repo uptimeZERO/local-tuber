@@ -7,7 +7,7 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.4.2**
+**Windows x64 preview · 0.4.3**
 
 Meet **Pixel**, Local Tuber’s headset-wearing cat and mascot. Use Pixel’s artwork or bring your own. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
@@ -19,7 +19,7 @@ That felt like a lot to ask for something so simple. So I built Local Tuber. I w
 
 ## Get started
 
-1. Run `Local Tuber_0.4.2_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.4.3_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. Under the preview, choose **Replace** for each pose or keep the built-in cat. Select **Test speaking** to check the second pose.
 4. When you see **Server online**, select **Copy overlay URL**.
@@ -60,6 +60,10 @@ For example, duplicate your usual preset and call it “Quiet stream”. Keep th
 
 Open **Effects** beside the preview. **Default** dims the idle pose to 70% brightness, crossfades for 100 ms in both directions and adds a gentle 250 ms bounce when you start speaking. Your first edit creates a **Custom** effect preset and leaves Default intact.
 
+Choose **New** for a blank preset with no effects or transitions. In **Idle** or **Active**, select **Add effect** to open its controls. Click a heading to collapse or reopen it. You can keep several effects open at once. Each effect is available once per state. To remove one, select its bin icon and confirm.
+
+**Breathing**, **Float**, **Rotation** and **Camera shake** have independent speed and starting phase controls. For Breathing, 0% starts fully exhaled and 50% starts fully inhaled. Phase only sets the starting point, then the animation runs through full cycles. Amount and speed each have their own **Mic** option.
+
 Editing a custom effect preset updates every global preset that uses it. Choose **Copy** in Effects before editing if you want a separate version. Deleting an effect preset returns its users to Default effects.
 
 | State                           | What you can adjust                                                                                                                                        |
@@ -71,7 +75,7 @@ Editing a custom effect preset updates every global preset that uses it. Choose 
 
 ### Make an effect respond to your voice
 
-1. Choose **Active** and set **Camera shake** to **20%**.
+1. Choose **Active**, select **Camera shake** under **Add effect**, then set **Amount** to **20%**.
 2. Tick **Mic** on that row and set **Influence** to **+20%**. Each slider has its own influence amount. Time controls add milliseconds.
 3. Select **Test speaking** and move **Test mic level**. Shake rises from 20% at silence to 30% at half level and 40% at full level. Use **Test idle** and **Test active** to try both transitions. These test controls affect only the preview. Edits to effects still appear live.
 

@@ -1,6 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import type { Library } from "./Library";
-import { amount, defaults, type Control, type Effects, type Group, Signal } from "./motion";
+import {
+  poseKinds,
+  createEffect,
+  labels,
+  type Effect,
+  type Kind,
+  amount,
+  defaults,
+  type Control,
+  type Effects,
+  type Group,
+  Signal,
+} from "./motion";
 import css from "./Effects.module.css";
 
 const groups: Record<Group, string> = {
@@ -9,19 +21,7 @@ const groups: Record<Group, string> = {
   enter: "Idle → Active",
   exit: "Active → Idle",
 };
-type Range = { name: string; min?: number; max?: number; unit?: string };
-const poses = {
-  brightness: { name: "Brightness", max: 200 },
-  opacity: { name: "Opacity" },
-  scale: { name: "Scale", min: 50, max: 130 },
-  shake: { name: "Camera shake" },
-  breath: { name: "Breathing" },
-  float: { name: "Float" },
-  rotation: { name: "Rotation" },
-  speed: { name: "Movement speed", min: 25, max: 250 },
-  glow: { name: "Glow" },
-  blend: { name: "Colour mix" },
-};
+type Range = { label?: string; name: string; min?: number; max?: number; unit?: string };
 const transitions = {
   duration: { name: "Fade duration", max: 2000, unit: "ms" },
   bounce: { name: "Bounce height" },
@@ -89,9 +89,10 @@ function Strength({
   return (
     <div className={css.setting}>
       <div className={css.line}>
-        <label htmlFor={id}>{name}</label>
+        <label htmlFor={id}>{range.label ?? name}</label>
         <input
           id={id}
+          aria-label={name}
           type="range"
           min={min}
           max={max}
@@ -139,16 +140,224 @@ function Strength({
   );
 }
 
+function EffectRack({
+  rows,
+  change,
+  signal,
+}: {
+  rows: Effect[];
+  change: (next: Effect[]) => void;
+  signal: Signal;
+}) {
+  const [pending, remove] = useState<Kind>();
+  const confirm = useRef<HTMLDialogElement>(null);
+  const add = useRef<HTMLSelectElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const added = useRef<Kind>(undefined);
+  const available = poseKinds.filter((kind) => !rows.some((row) => row.kind === kind));
+  useLayoutEffect(() => {
+    if (!added.current) return;
+    const drawer = root.current?.querySelector<HTMLDetailsElement>(
+      '[data-kind="' + added.current + '"]',
+    );
+    added.current = undefined;
+    if (drawer) {
+      drawer.open = true;
+      drawer.querySelector("summary")?.focus({ preventScroll: true });
+      drawer.scrollIntoView({ block: "nearest" });
+    }
+  }, [rows]);
+  function append(kind: Kind) {
+    if (!available.includes(kind)) return;
+    added.current = kind;
+    change([...rows, createEffect(kind)]);
+  }
+  return (
+    <div ref={root}>
+      {rows.map((row) => {
+        const { kind } = row;
+        const title = labels[kind];
+        const set = (next: Effect) =>
+          change(rows.map((other) => (other.kind === kind ? next : other)));
+        const range =
+          kind === "scale" ? { min: 50, max: 130 } : kind === "brightness" ? { max: 200 } : {};
+        return (
+          <div className={css.drawer} key={kind}>
+            <details data-kind={kind}>
+              <summary>
+                {title}
+                <span>
+                  {row.amount.base}%{row.amount.enabled ? " + Mic" : ""}
+                </span>
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <path
+                    d="m3 6 5 5 5-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </summary>
+              <div className={css.controls}>
+                <Strength
+                  control={row.amount}
+                  range={{ name: title + " amount", label: "Amount", ...range }}
+                  signal={signal}
+                  change={(amount) => set({ ...row, amount })}
+                />
+                {"speed" in row && (
+                  <>
+                    <Strength
+                      control={row.speed}
+                      range={{ name: title + " speed", label: "Speed", min: 25, max: 250 }}
+                      signal={signal}
+                      change={(speed) => set({ ...row, speed })}
+                    />
+                    <div className={css.line}>
+                      <label htmlFor={kind + "-phase"}>Phase</label>
+                      <input
+                        id={kind + "-phase"}
+                        aria-label={title + " phase"}
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={row.phase}
+                        onChange={(e) => set({ ...row, phase: +e.target.value })}
+                      />
+                      <NumberBox
+                        name={title + " phase value"}
+                        min={0}
+                        max={100}
+                        value={row.phase}
+                        change={(phase) => set({ ...row, phase })}
+                      />
+                      <span>%</span>
+                    </div>
+                    <p className={css.hint}>
+                      {kind === "breath"
+                        ? "Start fully exhaled at 0% or fully inhaled at 50%."
+                        : "Phase sets where the first cycle starts."}
+                    </p>
+                  </>
+                )}
+                {kind === "glow" && (
+                  <>
+                    <div className={css.colours}>
+                      <label>
+                        Glow colour
+                        <input
+                          type="color"
+                          value={row.colour}
+                          onChange={(e) => set({ ...row, colour: e.target.value })}
+                        />
+                      </label>
+                      <label>
+                        Mix colour
+                        <input
+                          type="color"
+                          value={row.tint}
+                          onChange={(e) => set({ ...row, tint: e.target.value })}
+                        />
+                      </label>
+                    </div>
+                    <Strength
+                      control={row.blend}
+                      range={{ name: "Colour mix" }}
+                      signal={signal}
+                      change={(blend) => set({ ...row, blend })}
+                    />
+                  </>
+                )}
+              </div>
+            </details>
+            <button
+              className={css.remove}
+              aria-label={"Remove " + title}
+              title={"Remove " + title}
+              onClick={() => {
+                remove(kind);
+                confirm.current?.showModal();
+              }}
+            >
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M3 5h14M7 5V2h6v3M5 5l1 12h8l1-12M8.5 8v6m3-6v6" />
+              </svg>
+            </button>
+          </div>
+        );
+      })}
+      {available.length > 0 && (
+        <div className={css.add}>
+          <span aria-hidden="true">+</span>
+          <select
+            ref={add}
+            value=""
+            aria-label="Add effect"
+            onChange={(e) => append(e.target.value as Kind)}
+          >
+            <option disabled value="">
+              Add effect
+            </option>
+            {available.map((kind) => (
+              <option key={kind} value={kind}>
+                {labels[kind]}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      <dialog ref={confirm} aria-labelledby="remove-heading" onClose={() => remove(undefined)}>
+        <h2 id="remove-heading">Remove {pending && labels[pending]}?</h2>
+        <p>
+          This removes the effect and its settings from this state for every character using this
+          effect preset.
+        </p>
+        <div className={css.presets}>
+          <button autoFocus onClick={() => confirm.current?.close()}>
+            Cancel
+          </button>
+          <button
+            className={css.confirm}
+            onClick={() => {
+              confirm.current?.close();
+              change(rows.filter((row) => row.kind !== pending));
+              requestAnimationFrame(() => add.current?.focus());
+            }}
+          >
+            Remove
+          </button>
+        </div>
+      </dialog>
+    </div>
+  );
+}
+
 function EffectPresets({ library }: { library: Library }) {
   const { view, profile, edit, error, report } = library;
-  const [mode, setMode] = useState<"Copy" | "Rename" | "Delete">("Copy");
+  const [mode, setMode] = useState<"New" | "Copy" | "Rename" | "Delete">("Copy");
   const [name, setName] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   async function submit() {
     const ok = await edit(
       mode === "Delete"
         ? { type: "deleteEffect" }
-        : { type: mode === "Rename" ? "renameEffect" : "copyEffect", name },
+        : {
+            type:
+              mode === "New" ? "createEffect" : mode === "Rename" ? "renameEffect" : "copyEffect",
+            name,
+          },
     );
     if (ok) dialog.current?.close();
   }
@@ -168,11 +377,11 @@ function EffectPresets({ library }: { library: Library }) {
             </option>
           ))}
         </select>
-        {(["Copy", "Rename", "Delete"] as const).map((action) => (
+        {(["New", "Copy", "Rename", "Delete"] as const).map((action) => (
           <button
             key={action}
             aria-label={action + " effect preset"}
-            disabled={!profile && action !== "Copy"}
+            disabled={!profile && action !== "Copy" && action !== "New"}
             onClick={() => {
               report("");
               setMode(action);
@@ -213,6 +422,7 @@ function EffectPresets({ library }: { library: Library }) {
               />
             </label>
           )}
+          {mode === "New" && <p>Starts with no effects or transitions in any state.</p>}
           {error && <p role="alert">{error}</p>}
           <div className={css.presets}>
             <button type="button" onClick={() => dialog.current?.close()}>
@@ -227,6 +437,7 @@ function EffectPresets({ library }: { library: Library }) {
 }
 
 export function EffectsPanel({ library, signal }: { library: Library; signal: Signal }) {
+  const reset = useRef<HTMLDialogElement>(null);
   const [group, set] = useState<Group>("idle");
   const settings = library.profile?.settings ?? defaults;
   const [local, update] = useState(settings);
@@ -238,9 +449,7 @@ export function EffectsPanel({ library, signal }: { library: Library; signal: Si
   };
   const [still] = useState(() => new Signal());
   const part = local[group];
-  const patch = (delta: Partial<Effects["idle"]> | Partial<Effects["enter"]>) =>
-    change({ [group]: { ...part, ...delta } });
-  const panel = "brightness" in part;
+  const patch = (delta: Partial<Effects["enter"]>) => change({ [group]: { ...part, ...delta } });
   return (
     <div className={css.editor}>
       <EffectPresets library={library} />
@@ -253,8 +462,33 @@ export function EffectsPanel({ library, signal }: { library: Library; signal: Si
           />
           Disable motion
         </label>
-        <button onClick={() => change({ [group]: defaults[group] })}>Reset state</button>
+        <button
+          onClick={() => {
+            if (Array.isArray(part) && part.length) reset.current?.showModal();
+            else change({ [group]: defaults[group] });
+          }}
+        >
+          Reset state
+        </button>
       </div>
+      <dialog ref={reset} aria-labelledby="reset-heading">
+        <h2 id="reset-heading">Reset {groups[group]}?</h2>
+        <p>Replace the effects in this state with the Default settings?</p>
+        <div className={css.presets}>
+          <button autoFocus onClick={() => reset.current?.close()}>
+            Cancel
+          </button>
+          <button
+            className={css.confirm}
+            onClick={() => {
+              reset.current?.close();
+              change({ [group]: defaults[group] });
+            }}
+          >
+            Reset
+          </button>
+        </div>
+      </dialog>
       {!local.motion && (
         <p>Motion, fades and mic influence are paused. Base appearance settings still apply.</p>
       )}
@@ -266,36 +500,12 @@ export function EffectsPanel({ library, signal }: { library: Library; signal: Si
         ))}
       </div>
       <div key={group}>
-        {panel ? (
-          <>
-            {(Object.keys(poses) as (keyof typeof poses)[]).map((k) => (
-              <Strength
-                key={k}
-                range={poses[k]}
-                control={part[k]}
-                change={(v) => patch({ [k]: v })}
-                signal={local.motion ? signal : still}
-              />
-            ))}
-            <div className={css.colours}>
-              <label>
-                Glow colour
-                <input
-                  type="color"
-                  value={part.colour}
-                  onChange={(e) => patch({ colour: e.target.value })}
-                />
-              </label>
-              <label>
-                Mix colour
-                <input
-                  type="color"
-                  value={part.tint}
-                  onChange={(e) => patch({ tint: e.target.value })}
-                />
-              </label>
-            </div>
-          </>
+        {Array.isArray(part) ? (
+          <EffectRack
+            rows={part}
+            change={(rows) => change({ [group]: rows })}
+            signal={local.motion ? signal : still}
+          />
         ) : (
           <>
             <label className={css.fade}>

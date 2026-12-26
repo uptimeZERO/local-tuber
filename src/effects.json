@@ -2,114 +2,17 @@
   "motion": true,
   "quiet": -60,
   "loud": -10,
-  "idle": {
-    "brightness": {
-      "base": 70,
-      "enabled": false,
-      "influence": 20
-    },
-    "opacity": {
-      "base": 100,
-      "enabled": false,
-      "influence": 20
-    },
-    "scale": {
-      "base": 100,
-      "enabled": false,
-      "influence": 20
-    },
-    "breath": {
-      "base": 0,
-      "enabled": false,
-      "influence": 20
-    },
-    "float": {
-      "base": 0,
-      "enabled": false,
-      "influence": 20
-    },
-    "rotation": {
-      "base": 0,
-      "enabled": false,
-      "influence": 20
-    },
-    "speed": {
-      "base": 100,
-      "enabled": false,
-      "influence": 20
-    },
-    "shake": {
-      "base": 0,
-      "enabled": false,
-      "influence": 20
-    },
-    "glow": {
-      "base": 0,
-      "enabled": false,
-      "influence": 20
-    },
-    "colour": "#bbaaff",
-    "tint": "#78ffd6",
-    "blend": {
-      "base": 0,
-      "enabled": false,
-      "influence": 20
+  "idle": [
+    {
+      "kind": "brightness",
+      "amount": {
+        "base": 70,
+        "enabled": false,
+        "influence": 20
+      }
     }
-  },
-  "active": {
-    "brightness": {
-      "base": 100,
-      "enabled": false,
-      "influence": 20
-    },
-    "opacity": {
-      "base": 100,
-      "enabled": false,
-      "influence": 20
-    },
-    "scale": {
-      "base": 100,
-      "enabled": false,
-      "influence": 20
-    },
-    "breath": {
-      "base": 0,
-      "enabled": false,
-      "influence": 20
-    },
-    "float": {
-      "base": 0,
-      "enabled": false,
-      "influence": 20
-    },
-    "rotation": {
-      "base": 0,
-      "enabled": false,
-      "influence": 20
-    },
-    "speed": {
-      "base": 100,
-      "enabled": false,
-      "influence": 20
-    },
-    "shake": {
-      "base": 0,
-      "enabled": false,
-      "influence": 20
-    },
-    "glow": {
-      "base": 0,
-      "enabled": false,
-      "influence": 20
-    },
-    "colour": "#bbaaff",
-    "tint": "#78ffd6",
-    "blend": {
-      "base": 0,
-      "enabled": false,
-      "influence": 20
-    }
-  },
+  ],
+  "active": [],
   "enter": {
     "fade": true,
     "duration": {
