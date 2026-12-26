@@ -20,17 +20,17 @@
 }
 .editor button {
   padding: 8px;
-  background: #37354b;
-  color: #ece9ff;
+  background: var(--secondary);
+  color: #f9eff5;
   font-size: 12px;
 }
 .editor button[aria-pressed="true"] {
-  background: #bbaaff;
-  color: #211b36;
+  background: var(--accent);
+  color: #11151e;
 }
 .groups {
   margin: 10px 0;
-  background: #100f18;
+  background: #10131b;
   padding: 4px;
   border-radius: 10px;
   gap: 2px;
@@ -64,25 +64,25 @@
   margin-top: 7px;
   grid-template-columns: 91px minmax(32px, 1fr) 58px 58px;
   padding: 6px 8px;
-  background: #161521;
-  color: #92ebca;
+  background: #1a111b;
+  color: var(--accent);
   border-radius: 8px;
   font-variant-numeric: tabular-nums;
 }
 .influence input {
-  accent-color: #92ebca;
+  accent-color: var(--accent);
 }
 .influence output {
   text-align: right;
 }
 .line span,
 .toggle {
-  color: #cfcae4;
+  color: #d7cbd3;
   font-size: 12px;
 }
 .options button {
   background: transparent;
-  color: #cbbeff;
+  color: var(--accent);
 }
 .colours,
 .fade {
@@ -95,9 +95,9 @@
   height: 30px;
 }
 .calibration {
-  border-top: 1px solid #403b53;
+  border-top: 1px solid var(--line);
   padding-top: 12px;
-  color: #cdc6ec;
+  color: var(--accent);
 }
 .calibration summary {
   cursor: pointer;

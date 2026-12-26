@@ -18,7 +18,7 @@ function Panel() {
   const [testing, test] = useState(false);
   const [testActive, setTestActive] = useState(true);
   const [speaking, setSpeaking] = useState(false);
-  const [effects, showEffects] = useState(false);
+  const [page, setPage] = useState<"audio" | "effects">("audio");
   const [level, setLevel] = useState(100);
   const [live] = useState(() => new Signal());
   const [simulated] = useState(() => new Signal());
@@ -184,30 +184,84 @@ function Panel() {
           )}
           {changed && <p role="status">Copy the new overlay URL into your browser source.</p>}
         </div>
-        <aside>
-          <div className={css.tabs}>
-            <button aria-pressed={!effects} onClick={() => showEffects(false)}>
-              Audio
-            </button>
-            <button aria-pressed={effects} onClick={() => showEffects(true)}>
-              Effects
-            </button>
+        <aside className={css.settings} data-page={page}>
+          <div role="tablist" aria-label="Settings" className={css.pageTabs}>
+            {(["audio", "effects"] as const).map((id) => (
+              <button
+                key={id}
+                role="tab"
+                id={id + "-tab"}
+                aria-selected={page === id}
+                tabIndex={page === id ? 0 : -1}
+                onClick={() => setPage(id)}
+                onKeyDown={(event) => {
+                  const key = event.key;
+                  if (!["Home", "End", "ArrowLeft", "ArrowRight"].includes(key)) return;
+                  event.preventDefault();
+                  const next =
+                    key === "Home"
+                      ? "audio"
+                      : key === "End"
+                        ? "effects"
+                        : id === "audio"
+                          ? "effects"
+                          : "audio";
+                  setPage(next);
+                  document.getElementById(next + "-tab")?.focus();
+                }}
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  width="20"
+                  height="20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path
+                    d={
+                      id === "audio"
+                        ? "M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4"
+                        : "M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 2v5m-2.5-2.5h5M19 17v4m-2-2h4"
+                    }
+                  />
+                </svg>
+                {id === "audio" ? "Audio" : "Effects"}
+              </button>
+            ))}
           </div>
-          <Activity mode={effects ? "visible" : "hidden"}>
-            <EffectsPanel library={library} signal={signal} />
-          </Activity>
-          <Activity mode={effects ? "hidden" : "visible"}>
-            {audio && library.current ? (
-              <AudioControls
-                key={audio.settings.mode}
-                audio={audio}
-                limits={library.current.thresholds}
-                onThresholds={(value) => void library.edit({ type: "thresholds", value })}
-              />
-            ) : (
-              <p>Opening audio controls…</p>
-            )}
-          </Activity>
+          <div
+            role="tabpanel"
+            aria-labelledby="effects-tab"
+            hidden={page !== "effects"}
+            className={css.page}
+          >
+            <Activity mode={page === "effects" ? "visible" : "hidden"}>
+              <EffectsPanel library={library} signal={signal} />
+            </Activity>
+          </div>
+          <div
+            role="tabpanel"
+            aria-labelledby="audio-tab"
+            hidden={page !== "audio"}
+            className={css.page}
+          >
+            <Activity mode={page === "audio" ? "visible" : "hidden"}>
+              {audio && library.current ? (
+                <AudioControls
+                  key={audio.settings.mode}
+                  audio={audio}
+                  limits={library.current.thresholds}
+                  onThresholds={(value) => void library.edit({ type: "thresholds", value })}
+                />
+              ) : (
+                <p>Opening audio controls…</p>
+              )}
+            </Activity>
+          </div>
         </aside>
       </section>
     </main>

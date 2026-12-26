@@ -20,6 +20,29 @@ try {
     JSON.parse(new TextDecoder().decode((await reader.read()).value).split("data:")[1]);
   const first = await snapshot();
   assert.equal(first.speaking, false);
+  const tab = (name) => page.getByRole("tab", { name });
+  await tab("Audio").focus();
+  for (const [key, name] of [
+    ["ArrowRight", "Effects"],
+    ["ArrowRight", "Audio"],
+    ["ArrowLeft", "Effects"],
+    ["Home", "Audio"],
+    ["End", "Effects"],
+  ]) {
+    await page.keyboard.press(key);
+    await page.getByRole("tabpanel", { name }).waitFor();
+    assert.equal(await tab(name).getAttribute("aria-selected"), "true");
+    assert.ok(await tab(name).evaluate((el) => el === document.activeElement));
+    assert.equal(await page.getByRole("tabpanel").count(), 1);
+  }
+  await page.getByRole("button", { name: "Active", exact: true }).click();
+  await tab("Audio").click();
+  await tab("Effects").click();
+  assert.equal(
+    await page.getByRole("button", { name: "Active", exact: true }).getAttribute("aria-pressed"),
+    "true",
+  );
+  await tab("Audio").click();
   await button.click();
   await page.getByRole("img", { name: "Speaking" }).waitFor();
   await page.getByLabel("Test mic level").fill("50");
