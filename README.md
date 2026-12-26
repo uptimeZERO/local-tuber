@@ -11,6 +11,12 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
 
 Start with the built-in cat or bring your own artwork. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
+## Why Local Tuber?
+
+All I wanted was for my avatar to open its mouth when I spoke. When I started looking for PNGTuber software, I found plenty of options, but every one I looked at came with a catch. Some cost money. Others seemed abandoned. Some required a connection to Discord or another service, and some shared data with third parties.
+
+That felt like a lot to ask for something so simple. So I built Local Tuber. I wanted a free, open source app that runs entirely on your PC and uses as little processing power and memory as possible. I also wanted you to have complete control over how your avatar works and what you share. Your microphone audio, artwork and settings should stay on your PC unless you choose to share them.
+
 ## Get started
 
 1. Run `Local Tuber_0.4.1_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
