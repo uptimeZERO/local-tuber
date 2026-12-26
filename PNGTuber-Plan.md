@@ -94,11 +94,16 @@ Use a small async Rust HTTP server such as Axum on Tauri's async runtime. No Nod
 | Speaking | Brightness, scale, glow colour and intensity, shake intensity |
 | Transition | Instant or crossfade, duration, optional bounce height and duration, optional squash and stretch |
 
-- [ ] Start with idle brightness 70%, speaking brightness 100%, 100 ms fade and a subtle 250 ms bounce. Disable other effects initially. Keep controls independent and provide a disable-all-motion option.
-- [ ] Use nested CSS transforms so breathing, positioning and bounce compose. Trigger bounce once per idle-to-speaking edge. Duplicate snapshots, settings edits and reconnects must not replay it. Use a stable canvas with padding for movement. Never remount media on each audio sample.
-- [ ] Verify rapid speech, interrupted transitions, transparent video edges, different aspect ratios and two simultaneous OBS clients. Measure CPU and memory over a 30-minute session.
+- [x] Start with idle brightness 70%, speaking brightness 100%, 100 ms fade and a subtle 250 ms bounce. Disable other effects initially. Keep controls independent and provide a disable-all-motion option.
+- [x] Use nested CSS transforms so breathing, positioning and bounce compose. Trigger bounce once per idle-to-speaking edge. Duplicate snapshots, settings edits and reconnects must not replay it. Use a stable canvas with padding for movement. Never remount media on each audio sample.
+- [x] Give Idle, Active and both transition directions their own controls. Protect Default, create a custom effect preset on first edit and let characters share effect presets. Provide per-control mic influence, calibration and a preview-only simulated level.
+- [x] Verify rapid speech, interrupted transitions, transparent video edges, different aspect ratios and two simultaneous OBS clients. Measure CPU and memory over a 30-minute session.
 
 **Pass when** the same preset looks consistent in preview and OBS, and disabling effects leaves clean two-state switching.
+
+**Windows verification, 0.4.0.** The desktop preview produced 20%, 30% and 40% shake at simulated levels of 0%, 50% and 100%. Simulated OBS meter events passed through Rust to the preview and public stream. Edge checks covered interrupted transitions, duplicate snapshots, reconnects, disabling motion mid-fade and keeping media mounted. The installed app reopened with capture active and unchanged audio and preset file hashes.
+
+The 30-minute rendering test used two 800 × 800 browser sources in portable OBS with synthetic speech, a wide transparent VP9 WebM and the built-in speaking pose. Both clients were connected at all 61 samples. OBS and browser subprocesses used 386.6 CPU seconds over 1,803 seconds (0.21 cores on average). Their summed working sets averaged 658 MiB and peaked at 673 MiB, including shared pages. This measured the development renderer with simulated snapshots, before the final motion cancellation and event delivery changes. It excludes desktop capture and encoding.
 
 ### 5. Package and document
 

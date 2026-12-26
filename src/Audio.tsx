@@ -176,7 +176,7 @@ export function AudioControls({ audio, limits, onThresholds }: Controls) {
   const validPort = Number.isInteger(+port) && +port > 0 && +port < 65536;
   const running = audio.active || (!direct && s.enabled);
   return (
-    <aside>
+    <div>
       <div className={css.tabs}>
         {(["direct", "obs"] as const).map((mode) => (
           <button
@@ -302,6 +302,6 @@ export function AudioControls({ audio, limits, onThresholds }: Controls) {
       </p>
       <hr />
       <Detection audio={audio} limits={limits} onThresholds={onThresholds} />
-    </aside>
+    </div>
   );
 }

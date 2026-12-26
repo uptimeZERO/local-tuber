@@ -96,6 +96,7 @@ section {
   align-items: center;
 }
 .stage {
+  overflow: hidden;
   background: repeating-conic-gradient(#302f40 0 25%, #282736 0 50%) 0 0 / 36px 36px;
   height: calc(100vh - 190px);
   min-height: 350px;
@@ -403,10 +404,39 @@ dialog .actions {
     min-height: 300px;
   }
   aside {
+    max-height: calc(100vh - 177px);
+    min-height: 350px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #58546e transparent;
     padding: 18px;
     border-radius: 16px;
     border: 1px solid #3b394f;
     background: #201e2d;
+  }
+}
+.simulation {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  margin: 10px 0;
+}
+.simulation input {
+  flex: 1;
+  min-width: 45px;
+}
+.simulation button {
+  font-size: 12px;
+  padding: 8px;
+}
+@media (min-width: 761px) {
+  section {
+    grid-template-columns: minmax(280px, 1fr) minmax(412px, 41%);
+  }
+  section > div:first-child {
+    position: sticky;
+    top: 12px;
   }
 }
 @media (min-width: 761px) and (max-width: 900px) {

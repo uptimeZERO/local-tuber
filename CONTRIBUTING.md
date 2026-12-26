@@ -28,7 +28,13 @@ For Linux development, install the ALSA and D-Bus development packages in additi
 
 The Rust library stores presets and the global overlay port in `presets.json` beside `audio.json`. On first launch it migrates existing thresholds into Default. Writes are debounced for 250 ms, use atomic replacement and flush on exit. Imports are copied to the managed `media` directory, validated and decoded in the desktop preview before a slot changes. The shared renderer keeps the previous pose mounted until the replacement loads.
 
-The browser smoke test expects a fresh profile with the built-in cat. Set `TUBER_OVERLAY_PORT` to test a nondefault port.
+The browser smoke test expects a fresh profile with the built-in cat. Set `TUBER_OVERLAY_PORT` to test a nondefault port. The test also replays simulated speech against the built overlay to check media continuity, transitions, reconnects and motion cancellation.
+
+## Effects
+
+`src/effects.json` defines the protected Default settings for both Rust and TypeScript. Characters reference custom effect presets by ID. A missing ID in a 0.3 character selects Default. Keep Rust validation, the editor ranges and the renderer limits consistent when adding controls.
+
+Rust converts input peaks to an integer from 0 to 100 when a preset uses mic influence. Speaking edges and settings changes increment the revision and publish complete snapshots. Between revisions, the server sends only changed levels in named `drive` events, normally at most once every 30 ms. Each new connection starts with a complete snapshot. The desktop receives the same speaking flag and level via `effect-frame`. Both renderers update CSS properties without rerendering media on each sample. The preview test has its own signal and never writes to the server.
 
 ## Integration checks
 

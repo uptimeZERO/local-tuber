@@ -7,13 +7,13 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.3.0**
+**Windows x64 preview · 0.4.0**
 
 Start with the built-in cat or bring your own artwork. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
 ## Get started
 
-1. Run `Local Tuber_0.3.0_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.4.0_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. Under the preview, choose **Replace** for each pose or keep the built-in cat. Select **Test speaking** to check the second pose.
 4. When you see **Server online**, select **Copy overlay URL**.
@@ -22,7 +22,7 @@ Start with the built-in cat or bring your own artwork. Local Tuber switches betw
 
 Keep Local Tuber running while streaming. You can minimise it. On launch it restores the last input mode, selected devices and detection settings. If capture was running when you closed the app, it starts again. Choose **Stop capture** or **Disconnect** before closing to keep it off.
 
-If your browser source was already open during an upgrade from 0.2, refresh it once to load the updated overlay. After that, artwork and preset changes appear live.
+If your browser source was open during the upgrade, refresh it once to load the new effects. After that, changes appear live.
 
 ## Add your artwork
 
@@ -43,6 +43,29 @@ Each file can be up to 256 MiB. For consistent alignment, export both poses on t
 Choose **+ New** for the built-in cat and default sensitivity, or **Duplicate** to copy the current artwork and detection settings. Use the preset menu to switch characters. **Rename** and **Delete** apply to the selected preset. At least one preset must remain.
 
 Local Tuber saves changes automatically and reopens your last preset. Each preset keeps its own poses, start and stop levels, and hold time. Your microphone, OBS connection and overlay URL stay the same across presets.
+
+## Animate your avatar
+
+Open **Effects** beside the preview. **Default** dims the idle pose to 70% brightness, crossfades for 100 ms in both directions and adds a gentle 250 ms bounce when you start speaking. Your first edit creates a **Custom** effect preset and leaves Default intact.
+
+Each character remembers its selected effect preset. Duplicating a character shares that preset. Use **Copy** in Effects before editing if you want a separate version. Deleting an effect preset returns every character using it to Default.
+
+| State                           | What you can adjust                                                                                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Idle and Active                 | Set each pose’s brightness, opacity, scale, camera shake, breathing, float, rotation, movement speed and glow. Blend two glow colours with **Colour mix**. |
+| Idle → Active and Active → Idle | Choose a cut or crossfade for each direction. Set the fade duration separately from bounce, squash and stretch, twist and their motion duration.           |
+
+**Reset state** restores just the selected state. **Disable motion** stops movement, fades and mic influence while keeping the base appearance of each pose. Animated artwork continues playing.
+
+### Make an effect respond to your voice
+
+1. Choose **Active** and set **Camera shake** to **20%**.
+2. Tick **Mic** on that row and set **Influence** to **+20%**. Each slider has its own influence amount. Time controls add milliseconds.
+3. Select **Test speaking** and move **Test mic level**. Shake rises from 20% at silence to 30% at half level and 40% at full level. Use **Test idle** and **Test active** to try both transitions. These test controls affect only the preview. Edits to effects still appear live.
+
+Local Tuber adds the selected share of the input level to the base value, up to the control’s maximum. **Mic calibration** maps −60 dB to 0% and −10 dB to 100% by default. If you rarely reach full strength, lower the 100% setting to your usual loud speaking level. This works with either audio source and leaves speech detection unchanged.
+
+Idle and Active follow the current level. The transition into Active uses the level when speech starts. The return to Idle uses the highest level reached during that speaking period, so the pause before returning to idle won’t erase the effect.
 
 ## Choose an audio source
 
@@ -76,7 +99,7 @@ Increase **Hold** if the avatar flickers between words. **Reset detection** rest
 
 ## Privacy
 
-Local Tuber measures volume on your computer. It does not record or transmit microphone audio. The overlay at `http://127.0.0.1:17831/overlay` receives the speaking state, artwork references and a revision number. Other apps on the same computer can read the overlay and request registered media by ID. No cloud account is required.
+Local Tuber measures volume on your computer. It does not record or transmit microphone audio. The overlay at `http://127.0.0.1:17831/overlay` receives the speaking state, artwork references, visual settings and a revision number. With mic influence enabled, it also receives a level from 0 to 100. Other apps on the same computer can read the overlay and request registered media by ID. No cloud account is required.
 
 ## Troubleshooting
 

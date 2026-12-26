@@ -2,13 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Thresholds } from "./Audio";
+import type { Effects, Profile } from "./motion";
 import { Media, source, checkMedia, type Art } from "./Media";
 import css from "./Panel.module.css";
 
-type Preset = { name: string; id: string; art: Art; thresholds: Thresholds };
-type View = { presets: Preset[]; active: number; folder: string };
+type Preset = { name: string; id: string; art: Art; thresholds: Thresholds; effect: string | null };
+type View = { presets: Preset[]; active: number; folder: string; effects: Profile[] };
 type Command = "Create" | "Duplicate" | "Rename" | "Delete";
 type Edit =
+  | { type: "effects"; settings: Effects }
+  | { type: "chooseEffect"; id: string | null }
+  | { type: "copyEffect" | "renameEffect"; name: string }
+  | { type: "deleteEffect" }
   | { type: "create" | "duplicate" | "rename"; name: string }
   | { type: "delete" }
   | { type: "switch"; id: string }
@@ -30,6 +35,7 @@ export function useLibrary() {
     };
   }, []);
   const current = view?.presets[view.active];
+  const profile = view?.effects.find((p) => p.id === current?.effect);
   const resolve = (url: string) => convertFileSrc(view!.folder + "/" + url.slice("/media/".length));
   async function edit(edit: Edit) {
     const ticket = ++counter.current;
@@ -45,9 +51,9 @@ export function useLibrary() {
       return false;
     }
   }
-  return { current, view, edit, error, report, resolve };
+  return { current, view, edit, error, report, resolve, profile };
 }
-type Library = ReturnType<typeof useLibrary>;
+export type Library = ReturnType<typeof useLibrary>;
 
 export function Presets({ library }: { library: Library }) {
   const { view, current, edit, report, error } = library;
@@ -75,7 +81,7 @@ export function Presets({ library }: { library: Library }) {
   }
   return (
     <div className={css.presets}>
-      <label htmlFor="preset">Preset</label>
+      <label htmlFor="preset">Character</label>
       <select
         id="preset"
         value={current.id}

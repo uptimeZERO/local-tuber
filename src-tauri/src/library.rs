@@ -1,4 +1,9 @@
-use crate::{audio::Audio, detector::Thresholds, server::Feed};
+use crate::{
+    audio::Audio,
+    detector::Thresholds,
+    effects::{Effects, Profile},
+    server::Feed,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
@@ -43,6 +48,8 @@ fn filename(url: &str) -> Option<&str> {
 
 #[derive(Clone, Serialize, Deserialize)]
 struct Preset {
+    #[serde(default)]
+    effect: Option<String>,
     id: String,
     name: String,
     art: Art,
@@ -50,6 +57,8 @@ struct Preset {
 }
 #[derive(Clone, Serialize, Deserialize)]
 struct Book {
+    #[serde(default)]
+    effects: Vec<Profile>,
     version: u8,
     #[serde(default = "default_port")]
     port: u16,
@@ -62,6 +71,11 @@ fn default_port() -> u16 {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Edit {
+    Effects { settings: Box<Effects> },
+    ChooseEffect { id: Option<String> },
+    CopyEffect { name: String },
+    RenameEffect { name: String },
+    DeleteEffect,
     Create { name: String },
     Duplicate { name: String },
     Rename { name: String },
@@ -79,10 +93,12 @@ pub enum Slot {
 impl Book {
     fn new(thresholds: Thresholds) -> Self {
         Self {
+            effects: vec![],
             version: 1,
             port: default_port(),
             active: 0,
             presets: vec![Preset {
+                effect: None,
                 id: Uuid::new_v4().to_string(),
                 name: "Default".into(),
                 art: Art::default(),
@@ -93,13 +109,54 @@ impl Book {
     fn current(&self) -> &Preset {
         &self.presets[self.active]
     }
+    fn profile(&self) -> Option<usize> {
+        let id = self.current().effect.as_ref()?;
+        self.effects.iter().position(|p| &p.id == id)
+    }
+    fn settings(&self) -> Effects {
+        self.profile()
+            .map(|i| self.effects[i].settings.clone())
+            .unwrap_or_default()
+    }
+    fn effect_name(&self, name: &str, except: Option<usize>) -> Result<String> {
+        let n = name.trim();
+        if n.is_empty() || n.chars().count() > 48 || n.chars().any(char::is_control) {
+            return Err("Use 1 to 48 characters.");
+        }
+        if n.eq_ignore_ascii_case("Default")
+            || self
+                .effects
+                .iter()
+                .enumerate()
+                .any(|(i, p)| Some(i) != except && p.name.to_lowercase() == n.to_lowercase())
+        {
+            return Err("That effect preset name is already in use.");
+        }
+        Ok(n.into())
+    }
+    fn add_effect(&mut self, name: String, settings: Effects) {
+        let id = Uuid::new_v4().to_string();
+        self.presets[self.active].effect = Some(id.clone());
+        self.effects.push(Profile { id, name, settings })
+    }
     fn valid(&self) -> bool {
         let mut ids = HashSet::new();
+        let mut profile_ids = HashSet::new();
+        let mut names = HashSet::new();
         self.version == 1
+            && self.effects.iter().all(|p| {
+                !p.id.is_empty()
+                    && profile_ids.insert(&p.id)
+                    && !p.name.trim().is_empty()
+                    && !p.name.eq_ignore_ascii_case("Default")
+                    && names.insert(p.name.to_lowercase())
+                    && p.settings.valid()
+            })
             && self.port > 0
             && self.active < self.presets.len()
             && self.presets.iter().all(|p| {
                 ids.insert(&p.id)
+                    && p.effect.as_ref().is_none_or(|id| profile_ids.contains(id))
                     && !p.name.trim().is_empty()
                     && p.thresholds.valid()
                     && p.art.sources().all(|s| {
@@ -127,6 +184,51 @@ impl Book {
     }
     fn apply(&mut self, edit: Edit) -> Result<()> {
         match edit {
+            Edit::Effects { settings } => {
+                if !settings.valid() {
+                    return Err(
+                        "Invalid effect settings. Check the microphone range and effect values.",
+                    );
+                }
+                if let Some(i) = self.profile() {
+                    self.effects[i].settings = *settings;
+                } else {
+                    let mut name = "Custom".to_string();
+                    let mut n = 2;
+                    while self.effect_name(&name, None).is_err() {
+                        name = format!("Custom {n}");
+                        n += 1;
+                    }
+                    self.add_effect(name, *settings)
+                }
+            }
+            Edit::ChooseEffect { id } => {
+                if id
+                    .as_ref()
+                    .is_some_and(|id| !self.effects.iter().any(|p| p.id == *id))
+                {
+                    return Err("Unknown effect preset.");
+                }
+                self.presets[self.active].effect = id;
+            }
+            Edit::CopyEffect { name } => {
+                self.add_effect(self.effect_name(&name, None)?, self.settings())
+            }
+            Edit::RenameEffect { name } => {
+                let i = self.profile().ok_or("Default is protected.")?;
+                self.effects[i].name = self.effect_name(&name, Some(i))?;
+            }
+            Edit::DeleteEffect => {
+                let id = self
+                    .effects
+                    .remove(self.profile().ok_or("Default is protected.")?)
+                    .id;
+                for preset in &mut self.presets {
+                    if preset.effect.as_ref() == Some(&id) {
+                        preset.effect = None
+                    }
+                }
+            }
             Edit::Create { ref name } | Edit::Duplicate { ref name } => {
                 let name = self.name(name, false)?;
                 let mut preset = if matches!(edit, Edit::Duplicate { .. }) {
@@ -206,7 +308,10 @@ impl Library {
             );
         }
         let book = loaded.unwrap_or_else(|| Book::new(legacy));
-        feed.send_modify(|s| s.art = book.current().art.clone());
+        feed.send_modify(|s| {
+            s.art = book.current().art.clone();
+            s.effects = book.settings()
+        });
         Self {
             root,
             feed,
@@ -299,6 +404,8 @@ impl Library {
         state.generation += 1;
         self.feed.send_modify(|s| {
             s.art = current;
+            s.effects = state.book.settings();
+            s.drive = 0;
             s.revision += 1
         });
         Ok((

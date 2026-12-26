@@ -1,0 +1,169 @@
+{
+  "motion": true,
+  "quiet": -60,
+  "loud": -10,
+  "idle": {
+    "brightness": {
+      "base": 70,
+      "enabled": false,
+      "influence": 20
+    },
+    "opacity": {
+      "base": 100,
+      "enabled": false,
+      "influence": 20
+    },
+    "scale": {
+      "base": 100,
+      "enabled": false,
+      "influence": 20
+    },
+    "breath": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "float": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "rotation": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "speed": {
+      "base": 100,
+      "enabled": false,
+      "influence": 20
+    },
+    "shake": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "glow": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "colour": "#bbaaff",
+    "tint": "#78ffd6",
+    "blend": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    }
+  },
+  "active": {
+    "brightness": {
+      "base": 100,
+      "enabled": false,
+      "influence": 20
+    },
+    "opacity": {
+      "base": 100,
+      "enabled": false,
+      "influence": 20
+    },
+    "scale": {
+      "base": 100,
+      "enabled": false,
+      "influence": 20
+    },
+    "breath": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "float": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "rotation": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "speed": {
+      "base": 100,
+      "enabled": false,
+      "influence": 20
+    },
+    "shake": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "glow": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "colour": "#bbaaff",
+    "tint": "#78ffd6",
+    "blend": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    }
+  },
+  "enter": {
+    "fade": true,
+    "duration": {
+      "base": 100,
+      "enabled": false,
+      "influence": 20
+    },
+    "bounce": {
+      "base": 25,
+      "enabled": false,
+      "influence": 20
+    },
+    "squash": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "twist": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "time": {
+      "base": 250,
+      "enabled": false,
+      "influence": 20
+    }
+  },
+  "exit": {
+    "fade": true,
+    "duration": {
+      "base": 100,
+      "enabled": false,
+      "influence": 20
+    },
+    "bounce": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "squash": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "twist": {
+      "base": 0,
+      "enabled": false,
+      "influence": 20
+    },
+    "time": {
+      "base": 250,
+      "enabled": false,
+      "influence": 20
+    }
+  }
+}

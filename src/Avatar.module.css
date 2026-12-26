@@ -2,13 +2,102 @@
   width: 100%;
   height: 100%;
   position: relative;
+  overflow: hidden;
+}
+.avatar div {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 95%;
+}
+.avatar .accent {
+  inset: 6% 7% 5%;
+}
+.look {
+  opacity: var(--opacity, 1);
+  filter: var(--lighting, none);
+  transform: scale(var(--zoom, 1));
+}
+.pose {
+  transition:
+    opacity var(--fade, 0ms) linear,
+    visibility var(--fade, 0ms) linear;
+}
+.pose[data-visible="false"] {
+  opacity: 0;
+  visibility: hidden;
+}
+.avatar[data-motion="false"] .pose {
+  transition: none;
 }
 .avatar img,
 .avatar video {
   position: absolute;
-  width: 90%;
-  height: 90%;
-  inset: auto 5% 0;
+  width: 100%;
+  height: 100%;
+  inset: 0;
   object-fit: contain;
   object-position: bottom center;
+}
+.breathe {
+  animation: breathing 3.6s ease-in-out infinite;
+}
+.float {
+  animation: floating 4s ease-in-out infinite;
+}
+.rotate {
+  animation: rocking 4.6s ease-in-out infinite;
+}
+.shake {
+  animation: shaking 0.28s linear infinite;
+}
+@keyframes breathing {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(var(--breath));
+  }
+}
+@keyframes floating {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(var(--float));
+  }
+}
+@keyframes rocking {
+  0%,
+  100% {
+    transform: rotate(var(--angle));
+  }
+  50% {
+    transform: rotate(calc(-1 * var(--angle)));
+  }
+}
+@keyframes shaking {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  13% {
+    transform: translate(calc(-0.8 * var(--shake)), calc(0.5 * var(--shake)));
+  }
+  26% {
+    transform: translate(var(--shake), calc(-0.7 * var(--shake)));
+  }
+  41% {
+    transform: translate(calc(-0.4 * var(--shake)), var(--shake));
+  }
+  59% {
+    transform: translate(calc(0.75 * var(--shake)), calc(0.1 * var(--shake)));
+  }
+  73% {
+    transform: translate(calc(-1 * var(--shake)), calc(-0.9 * var(--shake)));
+  }
+  88% {
+    transform: translate(calc(0.3 * var(--shake)), calc(0.65 * var(--shake)));
+  }
 }

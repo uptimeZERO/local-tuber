@@ -6,8 +6,10 @@ it("preloads both states and shows one without desktop APIs", () => {
     const html = renderToStaticMarkup(<Avatar speaking={speaking} revision={1} />);
     const images = html.match(/<img[^>]+>/g)!;
     expect(images).toHaveLength(2);
-    expect(images[0].includes("hidden")).toBe(speaking);
-    expect(images[1].includes("hidden")).toBe(!speaking);
+    expect(html.match(/data-visible="(true|false)"/g)).toEqual([
+      `data-visible="${!speaking}"`,
+      `data-visible="${speaking}"`,
+    ]);
   }
 });
 
@@ -24,6 +26,7 @@ it("uses the idle pose for an empty speaking slot", () => {
   );
   expect(html.match(/<img[^>]+>/g)).toHaveLength(1);
   expect(html).not.toContain("hidden");
+  expect(html).toMatch(/data-visible="true"><img/);
 });
 
 it("keeps imported video silent and looping", () => {

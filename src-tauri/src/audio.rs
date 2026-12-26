@@ -156,9 +156,14 @@ impl Worker {
         self.panel.speaking = on;
         self.feed.send_if_modified(|s| {
             if s.speaking == on {
+                if self.db == FLOOR && s.drive != 0 {
+                    s.drive = 0;
+                    return true;
+                }
                 return false;
             }
             s.speaking = on;
+            s.drive = s.effects.drive(self.db);
             s.revision += 1;
             true
         });
@@ -453,6 +458,8 @@ pub fn launch(app: &tauri::App, feed: Feed, thresholds: Thresholds) -> tauri::Re
         }
         let state = handle.state::<Audio>();
         let mut meter_at = Instant::now();
+        let mut drive_at = Instant::now();
+        let mut drive_peak = FLOOR;
         let mut peak = FLOOR;
         loop {
             let mut panel = state.panel.lock().unwrap();
@@ -465,13 +472,32 @@ pub fn launch(app: &tauri::App, feed: Feed, thresholds: Thresholds) -> tauri::Re
             // Preserve brief peaks between frames. Speaking edges go out immediately.
             if w.panel.active && !w.panel.muted {
                 peak = peak.max(w.db);
+                drive_peak = if onset || w.db == FLOOR {
+                    w.db
+                } else {
+                    drive_peak.max(w.db)
+                };
                 if onset || meter_at.elapsed() >= Duration::from_millis(16) {
                     let _ = handle.emit_to("main", "meter", peak);
                     meter_at = Instant::now();
                     peak = FLOOR;
                 }
+                // A separate cadence avoids delaying speech edges or dropping short peaks.
+                if onset || drive_at.elapsed() >= Duration::from_millis(30) {
+                    w.feed.send_if_modified(|s| {
+                        let drive = s.effects.drive(drive_peak);
+                        if s.drive == drive {
+                            return false;
+                        }
+                        s.drive = drive;
+                        true
+                    });
+                    drive_at = Instant::now();
+                    drive_peak = FLOOR;
+                }
             } else {
                 peak = FLOOR;
+                drive_peak = FLOOR;
             }
             let delay = match w.source {
                 // Both sources block on input with a short timeout in step().

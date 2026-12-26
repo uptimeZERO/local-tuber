@@ -38,6 +38,85 @@ fn import(lib: &Library) -> String {
     url
 }
 #[test]
+fn legacy_characters_load_with_default_effects() {
+    let temp = tempfile::tempdir().unwrap();
+    let lib = open(temp.path());
+    lib.save_port(18765).unwrap();
+    let book = change(
+        &lib,
+        Edit::Rename {
+            name: "Original".into(),
+        },
+    )
+    .unwrap()
+    .book;
+    let mut legacy = serde_json::json!(book);
+    legacy.as_object_mut().unwrap().remove("effects");
+    legacy["presets"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("effect");
+    drop(lib);
+    let file = temp.path().join("presets.json");
+    fs::write(&file, legacy.to_string()).unwrap();
+    let restored = open(temp.path()).view().book;
+    assert_eq!(restored.current().name, "Original");
+    assert_eq!(restored.port, 18765);
+    assert!(restored.current().effect.is_none());
+    assert_eq!(
+        serde_json::json!(restored.settings()),
+        serde_json::json!(Effects::default())
+    );
+    assert_eq!(fs::read_to_string(file).unwrap(), legacy.to_string());
+}
+
+#[test]
+fn default_effects_are_protected_and_custom_profiles_survive_restart() {
+    let temp = tempfile::tempdir().unwrap();
+    let lib = open(temp.path());
+    let original = lib.view().book.current().id.clone();
+    assert!(change(&lib, Edit::DeleteEffect).is_err());
+    let edit = || {
+        let mut settings = serde_json::json!(Effects::default());
+        settings["motion"] = false.into();
+        Edit::Effects {
+            settings: serde_json::from_value(settings).unwrap(),
+        }
+    };
+    change(&lib, edit()).unwrap();
+    change(&lib, edit()).unwrap();
+    let defaults = change(&lib, Edit::ChooseEffect { id: None }).unwrap().book;
+    assert_eq!(serde_json::json!(defaults.settings())["motion"], true);
+    assert_eq!(defaults.effects.len(), 1);
+    assert_eq!(defaults.effects[0].name, "Custom");
+    change(&lib, edit()).unwrap();
+    lib.flush(None).unwrap();
+    drop(lib);
+    let lib = open(temp.path());
+    let book = lib.view().book;
+    assert_eq!(book.current().id, original);
+    assert_eq!(book.effects[book.profile().unwrap()].name, "Custom 2");
+    assert_eq!(serde_json::json!(book.settings())["motion"], false);
+    change(
+        &lib,
+        Edit::CopyEffect {
+            name: "Still".into(),
+        },
+    )
+    .unwrap();
+    change(
+        &lib,
+        Edit::Duplicate {
+            name: "Second".into(),
+        },
+    )
+    .unwrap();
+    let deleted = change(&lib, Edit::DeleteEffect).unwrap().book;
+    assert!(deleted.presets.iter().all(|p| p.effect.is_none()));
+    assert_eq!(deleted.effects.len(), 2);
+}
+
+#[test]
 fn duplicate_restore_clear_and_collect() {
     let temp = tempfile::tempdir().unwrap();
     let lib = open(temp.path());

@@ -144,6 +144,11 @@ fn until(w: &mut Worker, cond: impl Fn(&Worker) -> bool) {
 fn meters_watchdog_and_reconnect() {
     let dir = tempfile::tempdir().unwrap();
     let mut w = worker(dir.path());
+    w.feed.send_modify(|s| {
+        let mut settings = json!(s.effects);
+        settings["active"]["shake"]["enabled"] = true.into();
+        s.effects = serde_json::from_value(settings).unwrap();
+    });
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let (tx, rx) = mpsc::channel();
@@ -178,8 +183,10 @@ fn meters_watchdog_and_reconnect() {
     assert!(!w.panel.speaking);
     until(&mut w, |w| w.panel.speaking);
     assert!((w.db + 18.062).abs() < 0.01);
+    assert_eq!(w.feed.borrow().drive, 84);
     until(&mut w, |w| !w.panel.speaking);
     assert_eq!(w.db, FLOOR);
+    assert_eq!(w.feed.borrow().drive, 0);
     tx.send(()).unwrap();
     until(&mut w, |w| w.retry.is_some());
     w.retry = Some(Instant::now());
@@ -191,6 +198,7 @@ fn meters_watchdog_and_reconnect() {
     until(&mut w, |w| w.panel.speaking);
     until(&mut w, |w| !w.panel.speaking);
     assert!(w.panel.inputs.is_empty());
+    assert_eq!(w.feed.borrow().drive, 0);
     tx.send(()).unwrap();
     server.join().unwrap();
 }

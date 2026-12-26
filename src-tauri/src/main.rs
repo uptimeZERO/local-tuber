@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod audio;
 mod detector;
+mod effects;
 mod library;
 mod mic;
 mod obs;
@@ -94,6 +95,18 @@ fn main() {
             let library = library::Library::open(root.clone(), feed.clone(), audio::legacy(&root));
             library.allow(app)?;
             library.flush(None)?;
+            let mut levels = feed.subscribe();
+            let window = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                use tauri::Emitter;
+                while levels.changed().await.is_ok() {
+                    let frame = {
+                        let snapshot = levels.borrow_and_update();
+                        (snapshot.speaking, snapshot.drive)
+                    };
+                    let _ = window.emit_to("main", "effect-frame", frame);
+                }
+            });
             app.manage(library.clone());
             let state = AppState {
                 feed,

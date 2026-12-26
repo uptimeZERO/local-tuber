@@ -1,6 +1,9 @@
 import { AudioControls, useAudio } from "./Audio";
+import { EffectsPanel } from "./EffectsPanel";
+import { Signal } from "./motion";
+import { listen } from "@tauri-apps/api/event";
 import { Artwork, Presets, useLibrary } from "./Library";
-import { useState, useEffect } from "react";
+import { Activity, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { Avatar, type Snapshot } from "./Avatar";
@@ -13,6 +16,33 @@ function Panel() {
   const audio = useAudio();
   const library = useLibrary();
   const [testing, test] = useState(false);
+  const [testActive, setTestActive] = useState(true);
+  const [speaking, setSpeaking] = useState(false);
+  const [effects, showEffects] = useState(false);
+  const [level, setLevel] = useState(100);
+  const [live] = useState(() => new Signal());
+  const [simulated] = useState(() => new Signal());
+  const signal = testing ? simulated : live;
+  useEffect(() => {
+    let received = false;
+    const sub = listen<[boolean, number]>("effect-frame", ({ payload: [active, value] }) => {
+      received = true;
+      live.set(value);
+      setSpeaking(active);
+    });
+    void sub
+      .then(() => invoke<Status>("status", { retry: false }))
+      .then(([, , initial]) => {
+        if (!received) {
+          live.set(initial.drive ?? 0);
+          setSpeaking(initial.speaking);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      void sub.then((stop) => stop());
+    };
+  }, [live]);
   const [copy, setCopy] = useState("Copy overlay URL");
   const [port, setPort] = useState("");
   const [changed, setChanged] = useState(false);
@@ -70,16 +100,52 @@ function Panel() {
                 revision={0}
                 art={library.current.art}
                 resolve={library.resolve}
-                speaking={testing || !!audio?.speaking}
+                signal={signal}
+                effects={library.profile?.settings}
+                speaking={testing ? testActive : speaking}
               />
             )}
             <span className={css.tag}>
-              {testing ? "Testing" : audio?.speaking ? "Speaking" : "Idle"}
+              {testing
+                ? testActive
+                  ? "Test · Active"
+                  : "Test · Idle"
+                : speaking
+                  ? "Speaking"
+                  : "Idle"}
             </span>
-            <button className={css.preview} aria-pressed={testing} onClick={() => test(!testing)}>
+            <button
+              className={css.preview}
+              aria-pressed={testing}
+              onClick={() => {
+                simulated.set(level);
+                setTestActive(true);
+                test(!testing);
+              }}
+            >
               {testing ? "End preview test" : "Test speaking · Preview only"}
             </button>
           </div>
+          {testing && (
+            <div className={css.simulation}>
+              <button className={css.secondary} onClick={() => setTestActive(!testActive)}>
+                {testActive ? "Test idle" : "Test active"}
+              </button>
+              <label htmlFor="test-level">Test mic level</label>
+              <input
+                id="test-level"
+                type="range"
+                min="0"
+                max="100"
+                value={level}
+                onChange={(e) => {
+                  setLevel(+e.target.value);
+                  simulated.set(+e.target.value);
+                }}
+              />
+              {level}%
+            </div>
+          )}
           <Artwork key={library.current?.id} library={library} />
           <div className={css.address}>
             <input
@@ -118,16 +184,31 @@ function Panel() {
           )}
           {changed && <p role="status">Copy the new overlay URL into your browser source.</p>}
         </div>
-        {audio && library.current ? (
-          <AudioControls
-            key={audio.settings.mode}
-            audio={audio}
-            limits={library.current.thresholds}
-            onThresholds={(value) => void library.edit({ type: "thresholds", value })}
-          />
-        ) : (
-          <p>Opening audio controls…</p>
-        )}
+        <aside>
+          <div className={css.tabs}>
+            <button aria-pressed={!effects} onClick={() => showEffects(false)}>
+              Audio
+            </button>
+            <button aria-pressed={effects} onClick={() => showEffects(true)}>
+              Effects
+            </button>
+          </div>
+          <Activity mode={effects ? "visible" : "hidden"}>
+            <EffectsPanel library={library} signal={signal} />
+          </Activity>
+          <Activity mode={effects ? "hidden" : "visible"}>
+            {audio && library.current ? (
+              <AudioControls
+                key={audio.settings.mode}
+                audio={audio}
+                limits={library.current.thresholds}
+                onThresholds={(value) => void library.edit({ type: "thresholds", value })}
+              />
+            ) : (
+              <p>Opening audio controls…</p>
+            )}
+          </Activity>
+        </aside>
       </section>
     </main>
   );

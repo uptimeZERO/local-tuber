@@ -21,6 +21,8 @@ static BUNDLE: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../overlay-dist");
 
 #[derive(Clone, Default, Serialize)]
 pub struct Snapshot {
+    pub effects: crate::effects::Effects,
+    pub drive: u8,
     pub art: crate::library::Art,
     pub speaking: bool,
     pub revision: u64,
@@ -75,8 +77,20 @@ async fn asset(Path(name): Path<String>) -> Response {
 }
 
 async fn events(State(feed): State<Feed>) -> impl IntoResponse {
-    let stream = WatchStream::new(feed.subscribe())
-        .map(|state| Ok::<_, Infallible>(Event::default().json_data(state).unwrap()));
+    // Each new connection starts with a complete snapshot. Between revisions
+    // only the normalised effect level can change.
+    let mut revision = None;
+    let stream = WatchStream::new(feed.subscribe()).map(move |state| {
+        let event = if revision == Some(state.revision) {
+            Event::default()
+                .event("drive")
+                .data(state.drive.to_string())
+        } else {
+            revision = Some(state.revision);
+            Event::default().json_data(state).unwrap()
+        };
+        Ok::<_, Infallible>(event)
+    });
     Sse::new(stream).keep_alive(KeepAlive::default())
 }
 
@@ -181,12 +195,19 @@ mod tests {
                 .unwrap();
             assert_eq!(
                 serde_json::from_str::<serde_json::Value>(data).unwrap(),
-                serde_json::json!({"revision":revision,"speaking":revision==1,"art":{"idle":"cat-idle","speaking":"cat-speaking"}})
+                serde_json::json!({"revision":revision,"speaking":revision==1,"art":{"idle":"cat-idle","speaking":"cat-speaking"},"drive":0,"effects":crate::effects::Effects::default()})
+            );
+            feed.send_modify(|s| s.drive = 53);
+            let level = stream.next().await.unwrap().unwrap();
+            assert_eq!(
+                std::str::from_utf8(&level).unwrap().replace(' ', ""),
+                "event:drive\ndata:53\n\n"
             );
             feed.send_replace(Snapshot {
                 revision: 1,
                 speaking: true,
                 art: Default::default(),
+                ..Default::default()
             });
         }
     }

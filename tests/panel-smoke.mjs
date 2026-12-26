@@ -22,6 +22,11 @@ try {
   assert.equal(first.speaking, false);
   await button.click();
   await page.getByRole("img", { name: "Speaking" }).waitFor();
+  await page.getByLabel("Test mic level").fill("50");
+  await page.getByRole("button", { name: "Test idle" }).click();
+  await page.getByRole("img", { name: "Idle" }).waitFor();
+  await page.getByRole("button", { name: "Test active" }).click();
+  await page.getByRole("img", { name: "Speaking" }).waitFor();
   await page.getByRole("button", { name: "End preview test" }).click();
   await page.getByRole("img", { name: "Idle" }).waitFor();
   const fresh = await fetch("http://127.0.0.1:17831/events", { signal: AbortSignal.timeout(3000) });
