@@ -77,6 +77,11 @@ export function useLibrary() {
 }
 export type Library = ReturnType<typeof useLibrary>;
 
+// Keep the stored Default name used when creating global presets.
+function characterLabel(name: string) {
+  return name.toLowerCase() === "default" ? "Pixel (default)" : name;
+}
+
 export function Presets({ library, global = false }: { library: Library; global?: boolean }) {
   const { view, current, selection, edit, report, error } = library;
   const [dialog, setDialog] = useState<Command>("Create");
@@ -137,7 +142,7 @@ export function Presets({ library, global = false }: { library: Library; global?
       >
         {choices.map((p) => (
           <option key={p.id} value={p.id}>
-            {p.name}
+            {global ? p.name : characterLabel(p.name)}
           </option>
         ))}
       </select>
@@ -181,13 +186,13 @@ export function Presets({ library, global = false }: { library: Library; global?
           </h2>
           {dialog === "Delete" ? (
             <p>
-              Delete “{selected.name}”?{" "}
+              Delete “{global ? selected.name : characterLabel(selected.name)}”?{" "}
               {global ? (
                 "Its character and effects will stay in your library."
               ) : (
                 <>
-                  All presets using this character will switch to “{replacement?.name}”. This cannot
-                  be undone.
+                  All presets using this character will switch to “
+                  {replacement && characterLabel(replacement.name)}”. This cannot be undone.
                 </>
               )}
             </p>
@@ -206,8 +211,8 @@ export function Presets({ library, global = false }: { library: Library; global?
           {dialog === "Create" && (
             <p>
               {global
-                ? "Starts with the Default character and Default effects."
-                : "Starts with the built-in cat. Your effects stay selected."}
+                ? "Starts with Pixel (default) and Default effects."
+                : "Starts with Pixel’s artwork. Your effects stay selected."}
             </p>
           )}
           {dialog === "Duplicate" && global && (
@@ -243,8 +248,8 @@ export function Artwork({ library }: { library: Library }) {
     if (choosing) dialog.current?.showModal();
   }, [choosing]);
   const artwork = new Map([
-    ["cat-idle", "Cat · Idle"],
-    ["cat-speaking", "Cat · Speaking"],
+    ["cat-idle", "Pixel · Idle"],
+    ["cat-speaking", "Pixel · Speaking"],
   ]);
   for (const p of library.view?.presets ?? []) {
     for (const [slot, url] of Object.entries(p.art)) {

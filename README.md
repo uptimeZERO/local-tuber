@@ -9,7 +9,7 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
 
 **Windows x64 preview · 0.4.2**
 
-Start with the built-in cat or bring your own artwork. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
+Meet **Pixel**, Local Tuber’s headset-wearing cat and mascot. Use Pixel’s artwork or bring your own. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
 ## Why Local Tuber?
 
@@ -46,7 +46,7 @@ Each file can be up to 256 MiB. For consistent alignment, export both poses on t
 
 ## Save and switch presets
 
-Use **Preset** in the header to switch your character and effects together. Open **…** beside it to create, duplicate, rename or delete a global preset. **+ New** starts with the Default character and Default effects. **Duplicate** starts with the current pairing. Deleting a global preset keeps both items in your library.
+Use **Preset** in the header to switch your character and effects together. Open **…** beside it to create, duplicate, rename or delete a global preset. **+ New** starts with **Pixel (default)** and Default effects. **Duplicate** starts with the current pairing. Deleting a global preset keeps both items in your library.
 
 Choose a **Character** above the preview and an effect preset under **Effects**. Both lists are available in every global preset. Local Tuber saves your selections automatically and reopens the last preset you used.
 
