@@ -1,0 +1,159 @@
+dialog:not([open]) {
+  interactivity: inert;
+}
+.warning {
+  overflow-wrap: anywhere;
+  border-color: #684056;
+  box-shadow: 0 20px 70px #0007;
+}
+.heading,
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.heading svg {
+  color: #ff8aaf;
+  flex: none;
+}
+.heading h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.warning p {
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 14px 0 22px;
+}
+.warning [role="alert"] {
+  color: #ffa09b;
+}
+.warning .buttons button {
+  flex: 1;
+  padding: 10px;
+  font-size: 14px;
+  color: #f4f6fa;
+  background: #363947;
+}
+.warning .buttons button:last-child {
+  background: #ff89b1;
+  color: #26111d;
+}
+.reveal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+.reveal > div {
+  min-height: 0;
+}
+.reveal[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+.reveal[inert] > div {
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    view-transition-name: none;
+    --ease-out: cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+  ::view-transition {
+    pointer-events: none;
+  }
+  ::view-transition-group(settings) {
+    animation-duration: 210ms;
+  }
+  ::view-transition-old(settings) {
+    animation: leaving 115ms ease-out both;
+  }
+  ::view-transition-new(settings) {
+    animation: arriving 170ms 40ms var(--ease-out) both;
+  }
+  @keyframes leaving {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes arriving {
+    from {
+      opacity: 0;
+    }
+  }
+  .reveal {
+    transition:
+      grid-template-rows 190ms var(--ease-out),
+      opacity 160ms ease,
+      visibility 190ms;
+  }
+  .reveal > div {
+    overflow: clip;
+    overflow-clip-margin: 4px;
+  }
+  button,
+  select,
+  summary {
+    transition:
+      color 140ms,
+      background-color 160ms,
+      border-color 160ms,
+      filter 130ms,
+      opacity 150ms;
+  }
+  dialog,
+  dialog::backdrop {
+    transition:
+      opacity 165ms ease,
+      translate 185ms var(--ease-out),
+      scale 185ms var(--ease-out),
+      display 185ms,
+      overlay 185ms;
+    transition-behavior: allow-discrete;
+  }
+  dialog:not([open]),
+  dialog:not([open])::backdrop {
+    opacity: 0;
+    pointer-events: none;
+  }
+  dialog:not([open]) {
+    translate: 0 8px;
+    scale: 0.98;
+  }
+  @starting-style {
+    dialog[open],
+    dialog[open]::backdrop {
+      opacity: 0;
+    }
+    dialog[open] {
+      translate: 0 10px;
+      scale: 0.98;
+    }
+  }
+  @supports (interpolate-size: allow-keywords) {
+    aside details::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition:
+        block-size 190ms var(--ease-out),
+        opacity 160ms ease,
+        content-visibility 190ms;
+      transition-behavior: allow-discrete;
+    }
+    aside details[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

@@ -1,3 +1,4 @@
+import { navigate, Reveal } from "./Interface";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -37,14 +38,21 @@ export function useAudio() {
   useEffect(() => {
     let disposed = false;
     let received = false;
+    let mode: Mode | undefined;
     const sub = listen<PanelState>("audio", (e) => {
       received = true;
-      if (!disposed) set(e.payload);
+      if (disposed) return;
+      if (mode && mode !== e.payload.settings.mode) navigate(() => set(e.payload));
+      else set(e.payload);
+      mode = e.payload.settings.mode;
     });
     void sub
       .then(() => invoke<PanelState>("audio_state"))
       .then((data) => {
-        if (!received && !disposed) set(data);
+        if (!received && !disposed) {
+          mode = data.settings.mode;
+          set(data);
+        }
       })
       .catch(() => {});
     return () => {
@@ -150,11 +158,11 @@ function Detection({ audio, limits, onThresholds }: Controls) {
               />
               <span>{ms ? "ms" : "dB"}</span>
             </div>
-            {!valid(raw) && (
+            <Reveal show={!valid(raw)}>
               <div className={css.error}>
                 Enter a whole number from {min} to {max}.
               </div>
-            )}
+            </Reveal>
           </div>
         );
       })}
@@ -193,7 +201,7 @@ export function AudioControls({ audio, limits, onThresholds }: Controls) {
           </button>
         ))}
       </div>
-      {!direct && !running && (
+      <Reveal show={!direct && !running}>
         <div className={css.connection}>
           <label>
             Port
@@ -224,8 +232,8 @@ export function AudioControls({ audio, limits, onThresholds }: Controls) {
             Save in system keychain
           </label>
         </div>
-      )}
-      {(direct || audio.active) && (
+      </Reveal>
+      <Reveal show={direct || audio.active}>
         <div className={css.row}>
           <select
             aria-label={direct ? "Microphone" : "OBS input"}
@@ -247,13 +255,13 @@ export function AudioControls({ audio, limits, onThresholds }: Controls) {
             </button>
           )}
         </div>
-      )}
+      </Reveal>
       <p role="status">{audio.status}</p>
-      {audio.warning && (
+      <Reveal show={!!audio.warning}>
         <p role="alert" className={css.error}>
           {audio.warning}
         </p>
-      )}
+      </Reveal>
       <div className={css.actions}>
         {running ? (
           <button onClick={() => void send({ type: "stop" })}>

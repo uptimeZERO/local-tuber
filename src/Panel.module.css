@@ -31,6 +31,8 @@ header,
   align-items: center;
 }
 header {
+  position: relative;
+  z-index: 2;
   padding: 18px 3%;
   gap: 16px;
   border-bottom: 1px solid #2a2e3a;
@@ -140,7 +142,12 @@ section {
   --line: #644054;
   --secondary: #463142;
 }
+.pages {
+  background: var(--paper);
+  border-radius: 0 0 16px 16px;
+}
 .pageTabs {
+  height: 52px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: end;
@@ -457,7 +464,7 @@ input[aria-invalid="true"] {
   color: #ffa6ae;
   background: transparent;
 }
-main > p.error {
+main > div p.error {
   padding: 0 3%;
 }
 .artwork {
@@ -622,5 +629,60 @@ section > div:first-child {
   .thumb {
     width: 48px;
     height: 48px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pages {
+    transition: background-color 180ms;
+  }
+  .pageTabs button {
+    transition:
+      height 180ms var(--ease-out),
+      color 160ms,
+      background-color 180ms,
+      border-color 180ms;
+  }
+  .page:not([hidden]) > div {
+    animation: slide-in 210ms var(--ease-out);
+  }
+  .settings[data-page="audio"] {
+    --direction: -10px;
+  }
+  .settings[data-page="effects"] {
+    --direction: 10px;
+  }
+  .tabs button {
+    transition:
+      color 140ms,
+      background-color 180ms;
+  }
+  .management::details-content {
+    opacity: 0;
+    transition:
+      opacity 150ms,
+      content-visibility 150ms;
+    transition-behavior: allow-discrete;
+  }
+  .management[open]::details-content {
+    opacity: 1;
+  }
+  .management > div,
+  .actions button,
+  .address button,
+  .shared,
+  .tools button {
+    animation: appear 160ms var(--ease-out);
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    translate: var(--direction) 0;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
   }
 }

@@ -1,9 +1,10 @@
+import { navigate, Reveal } from "./Interface";
 import { AudioControls, useAudio } from "./Audio";
 import { EffectsPanel } from "./EffectsPanel";
 import { Signal } from "./motion";
 import { listen } from "@tauri-apps/api/event";
 import { Artwork, Presets, useLibrary } from "./Library";
-import { Activity, useState, useEffect } from "react";
+import { Activity, ViewTransition, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { Avatar, type Snapshot } from "./Avatar";
@@ -87,11 +88,11 @@ function Panel() {
           {copy}
         </button>
       </header>
-      {library.error && (
+      <Reveal show={!!library.error}>
         <p className={css.error} role="alert">
           {library.error}
         </p>
-      )}
+      </Reveal>
       <section>
         <div>
           <Presets library={library} />
@@ -127,7 +128,7 @@ function Panel() {
               {testing ? "End preview test" : "Test speaking · Preview only"}
             </button>
           </div>
-          {testing && (
+          <Reveal show={testing}>
             <div className={css.simulation}>
               <button className={css.secondary} onClick={() => setTestActive(!testActive)}>
                 {testActive ? "Test idle" : "Test active"}
@@ -146,7 +147,7 @@ function Panel() {
               />
               {level}%
             </div>
-          )}
+          </Reveal>
           <Artwork key={library.current?.id} library={library} />
           <div className={css.address}>
             <input
@@ -157,33 +158,33 @@ function Panel() {
             />
             {error && <button onClick={() => refresh(true)}>Retry server</button>}
           </div>
-          {error && (
-            <>
-              <p role="alert" className={css.error}>
-                {error}
-              </p>
-              <form
-                className={css.address}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  refresh(true, +port);
-                }}
-              >
-                <label htmlFor="server-port">Overlay port</label>
-                <input
-                  id="server-port"
-                  type="number"
-                  min="1"
-                  max="65535"
-                  required
-                  value={port}
-                  onChange={(e) => setPort(e.target.value)}
-                />
-                <button>Save port and retry</button>
-              </form>
-            </>
-          )}
-          {changed && <p role="status">Copy the new overlay URL into your browser source.</p>}
+          <Reveal show={!!error}>
+            <p role="alert" className={css.error}>
+              {error}
+            </p>
+            <form
+              className={css.address}
+              onSubmit={(e) => {
+                e.preventDefault();
+                refresh(true, +port);
+              }}
+            >
+              <label htmlFor="server-port">Overlay port</label>
+              <input
+                id="server-port"
+                type="number"
+                min="1"
+                max="65535"
+                required
+                value={port}
+                onChange={(e) => setPort(e.target.value)}
+              />
+              <button>Save port and retry</button>
+            </form>
+          </Reveal>
+          <Reveal show={changed}>
+            <p role="status">Copy the new overlay URL into your browser source.</p>
+          </Reveal>
         </div>
         <aside className={css.settings} data-page={page}>
           <div role="tablist" aria-label="Settings" className={css.pageTabs}>
@@ -194,7 +195,7 @@ function Panel() {
                 id={id + "-tab"}
                 aria-selected={page === id}
                 tabIndex={page === id ? 0 : -1}
-                onClick={() => setPage(id)}
+                onClick={() => navigate(() => setPage(id))}
                 onKeyDown={(event) => {
                   const key = event.key;
                   if (!["Home", "End", "ArrowLeft", "ArrowRight"].includes(key)) return;
@@ -207,7 +208,7 @@ function Panel() {
                         : id === "audio"
                           ? "effects"
                           : "audio";
-                  setPage(next);
+                  navigate(() => setPage(next));
                   document.getElementById(next + "-tab")?.focus();
                 }}
               >
@@ -234,35 +235,39 @@ function Panel() {
               </button>
             ))}
           </div>
-          <div
-            role="tabpanel"
-            aria-labelledby="effects-tab"
-            hidden={page !== "effects"}
-            className={css.page}
-          >
-            <Activity mode={page === "effects" ? "visible" : "hidden"}>
-              <EffectsPanel library={library} signal={signal} />
-            </Activity>
-          </div>
-          <div
-            role="tabpanel"
-            aria-labelledby="audio-tab"
-            hidden={page !== "audio"}
-            className={css.page}
-          >
-            <Activity mode={page === "audio" ? "visible" : "hidden"}>
-              {audio && library.view ? (
-                <AudioControls
-                  key={audio.settings.mode}
-                  audio={audio}
-                  limits={library.view.thresholds}
-                  onThresholds={(value) => void library.edit({ type: "thresholds", value })}
-                />
-              ) : (
-                <p>Opening audio controls…</p>
-              )}
-            </Activity>
-          </div>
+          <ViewTransition name="settings">
+            <div className={css.pages}>
+              <div
+                role="tabpanel"
+                aria-labelledby="effects-tab"
+                hidden={page !== "effects"}
+                className={css.page}
+              >
+                <Activity mode={page === "effects" ? "visible" : "hidden"}>
+                  <EffectsPanel library={library} signal={signal} />
+                </Activity>
+              </div>
+              <div
+                role="tabpanel"
+                aria-labelledby="audio-tab"
+                hidden={page !== "audio"}
+                className={css.page}
+              >
+                <Activity mode={page === "audio" ? "visible" : "hidden"}>
+                  {audio && library.view ? (
+                    <AudioControls
+                      key={audio.settings.mode}
+                      audio={audio}
+                      limits={library.view.thresholds}
+                      onThresholds={(value) => void library.edit({ type: "thresholds", value })}
+                    />
+                  ) : (
+                    <p>Opening audio controls…</p>
+                  )}
+                </Activity>
+              </div>
+            </div>
+          </ViewTransition>
         </aside>
       </section>
     </main>

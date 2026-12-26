@@ -1,3 +1,4 @@
+import { useConfirmation } from "./Interface";
 import { useEffect, useRef, useState } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -84,7 +85,8 @@ function characterLabel(name: string) {
 
 export function Presets({ library, global = false }: { library: Library; global?: boolean }) {
   const { view, current, selection, edit, report, error } = library;
-  const [dialog, setDialog] = useState<Command>("Create");
+  const confirmation = useConfirmation(error, () => report(""));
+  const [dialog, setDialog] = useState<Exclude<Command, "Delete">>("Create");
   const [name, setName] = useState("");
   const modal = useRef<HTMLDialogElement>(null);
   const actions = useRef<HTMLDetailsElement>(null);
@@ -104,6 +106,20 @@ export function Presets({ library, global = false }: { library: Library; global?
   function open(action: Command) {
     closeActions();
     report("");
+    if (action === "Delete") {
+      const title = global ? selected!.name : characterLabel(selected!.name);
+      confirmation.ask({
+        title: "Delete " + kind + " “" + title + "”?",
+        message: global
+          ? "The character and effects will stay in your library. This preset cannot be restored."
+          : "All presets using this character will switch to “" +
+            characterLabel(replacement!.name) +
+            "”. This cannot be undone.",
+        action: "Delete",
+        apply: () => edit({ type: global ? "deleteGlobal" : "delete" }),
+      });
+      return;
+    }
     setDialog(action);
     setName(
       action === "Rename"
@@ -116,8 +132,7 @@ export function Presets({ library, global = false }: { library: Library; global?
   }
   async function submit() {
     const type = operations[dialog][global ? 1 : 0];
-    const command: Edit = type === "delete" || type === "deleteGlobal" ? { type } : { type, name };
-    if (await edit(command)) modal.current?.close();
+    if (await edit({ type, name })) modal.current?.close();
   }
   const buttons = (Object.keys(operations) as Command[]).map((action) => (
     <button
@@ -174,6 +189,7 @@ export function Presets({ library, global = false }: { library: Library; global?
           Shared by {uses} presets. Duplicate before editing to change only this preset.
         </small>
       )}
+      {confirmation.dialog}
       <dialog ref={modal} aria-labelledby={id + "-title"} onClose={() => report("")}>
         <form
           onSubmit={(e) => {
@@ -184,30 +200,16 @@ export function Presets({ library, global = false }: { library: Library; global?
           <h2 id={id + "-title"}>
             {dialog} {kind}
           </h2>
-          {dialog === "Delete" ? (
-            <p>
-              Delete “{global ? selected.name : characterLabel(selected.name)}”?{" "}
-              {global ? (
-                "Its character and effects will stay in your library."
-              ) : (
-                <>
-                  All presets using this character will switch to “
-                  {replacement && characterLabel(replacement.name)}”. This cannot be undone.
-                </>
-              )}
-            </p>
-          ) : (
-            <label>
-              {global ? "Preset name" : "Character name"}
-              <input
-                autoFocus
-                required
-                maxLength={48}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-          )}
+          <label>
+            {global ? "Preset name" : "Character name"}
+            <input
+              autoFocus
+              required
+              maxLength={48}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
           {dialog === "Create" && (
             <p>
               {global
@@ -230,7 +232,7 @@ export function Presets({ library, global = false }: { library: Library; global?
             <button type="button" className={css.secondary} onClick={() => modal.current?.close()}>
               Cancel
             </button>
-            <button disabled={dialog !== "Delete" && !name.trim()}>{dialog}</button>
+            <button disabled={!name.trim()}>{dialog}</button>
           </div>
         </form>
       </dialog>

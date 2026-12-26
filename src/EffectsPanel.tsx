@@ -1,3 +1,4 @@
+import { navigate, Reveal, useConfirmation } from "./Interface";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import type { Library } from "./Library";
 import {
@@ -117,7 +118,7 @@ function Strength({
           Mic
         </label>
       </div>
-      {control.enabled && (
+      <Reveal show={control.enabled}>
         <div className={css.influence}>
           <label htmlFor={id + "-mix"}>Influence</label>
           <input
@@ -135,7 +136,7 @@ function Strength({
           </span>
           <output aria-live="off" ref={live} aria-label={name + " result"} />
         </div>
-      )}
+      </Reveal>
     </div>
   );
 }
@@ -149,8 +150,7 @@ function EffectRack({
   change: (next: Effect[]) => void;
   signal: Signal;
 }) {
-  const [pending, remove] = useState<Kind>();
-  const confirm = useRef<HTMLDialogElement>(null);
+  const confirmation = useConfirmation();
   const add = useRef<HTMLSelectElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const added = useRef<Kind>(undefined);
@@ -277,8 +277,16 @@ function EffectRack({
               aria-label={"Remove " + title}
               title={"Remove " + title}
               onClick={() => {
-                remove(kind);
-                confirm.current?.showModal();
+                confirmation.ask({
+                  title: "Remove " + title + "?",
+                  message:
+                    "This removes the effect and its settings from this state for every character using this effect preset.",
+                  action: "Remove",
+                  apply: () => {
+                    navigate(() => change(rows.filter((other) => other.kind !== kind)));
+                    requestAnimationFrame(() => add.current?.focus());
+                  },
+                });
               }}
             >
               <svg
@@ -318,47 +326,22 @@ function EffectRack({
           </select>
         </div>
       )}
-      <dialog ref={confirm} aria-labelledby="remove-heading" onClose={() => remove(undefined)}>
-        <h2 id="remove-heading">Remove {pending && labels[pending]}?</h2>
-        <p>
-          This removes the effect and its settings from this state for every character using this
-          effect preset.
-        </p>
-        <div className={css.presets}>
-          <button autoFocus onClick={() => confirm.current?.close()}>
-            Cancel
-          </button>
-          <button
-            className={css.confirm}
-            onClick={() => {
-              confirm.current?.close();
-              change(rows.filter((row) => row.kind !== pending));
-              requestAnimationFrame(() => add.current?.focus());
-            }}
-          >
-            Remove
-          </button>
-        </div>
-      </dialog>
+      {confirmation.dialog}
     </div>
   );
 }
 
 function EffectPresets({ library }: { library: Library }) {
   const { view, profile, edit, error, report } = library;
-  const [mode, setMode] = useState<"New" | "Copy" | "Rename" | "Delete">("Copy");
+  const confirmation = useConfirmation(error, () => report(""));
+  const [mode, setMode] = useState<"New" | "Copy" | "Rename">("Copy");
   const [name, setName] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   async function submit() {
-    const ok = await edit(
-      mode === "Delete"
-        ? { type: "deleteEffect" }
-        : {
-            type:
-              mode === "New" ? "createEffect" : mode === "Rename" ? "renameEffect" : "copyEffect",
-            name,
-          },
-    );
+    const ok = await edit({
+      type: mode === "New" ? "createEffect" : mode === "Rename" ? "renameEffect" : "copyEffect",
+      name,
+    });
     if (ok) dialog.current?.close();
   }
   const count = view?.globals.filter((p) => p.effect === profile?.id).length ?? 0;
@@ -384,6 +367,16 @@ function EffectPresets({ library }: { library: Library }) {
             disabled={!profile && action !== "Copy" && action !== "New"}
             onClick={() => {
               report("");
+              if (action === "Delete") {
+                confirmation.ask({
+                  title: "Delete effect preset “" + profile!.name + "”?",
+                  message:
+                    "Every preset using it will return to Default effects. This cannot be undone.",
+                  action: "Delete",
+                  apply: () => edit({ type: "deleteEffect" }),
+                });
+                return;
+              }
               setMode(action);
               setName(action === "Rename" ? profile!.name : "");
               dialog.current?.showModal();
@@ -400,6 +393,7 @@ function EffectPresets({ library }: { library: Library }) {
             : "Changes save to this effect preset."
           : "Editing Default creates a new Custom effect preset."}
       </p>
+      {confirmation.dialog}
       <dialog ref={dialog} aria-labelledby="effect-heading" onClose={() => report("")}>
         <form
           onSubmit={(e) => {
@@ -408,27 +402,23 @@ function EffectPresets({ library }: { library: Library }) {
           }}
         >
           <h2 id="effect-heading">{mode} effect preset</h2>
-          {mode === "Delete" ? (
-            <p>Delete “{profile?.name}”? Every preset using it will return to Default effects.</p>
-          ) : (
-            <label>
-              Effect preset name
-              <input
-                required
-                maxLength={48}
-                autoFocus
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-          )}
+          <label>
+            Effect preset name
+            <input
+              required
+              maxLength={48}
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
           {mode === "New" && <p>Starts with no effects or transitions in any state.</p>}
           {error && <p role="alert">{error}</p>}
           <div className={css.presets}>
             <button type="button" onClick={() => dialog.current?.close()}>
               Cancel
             </button>
-            <button disabled={mode !== "Delete" && !name.trim()}>{mode}</button>
+            <button disabled={!name.trim()}>{mode}</button>
           </div>
         </form>
       </dialog>
@@ -437,7 +427,7 @@ function EffectPresets({ library }: { library: Library }) {
 }
 
 export function EffectsPanel({ library, signal }: { library: Library; signal: Signal }) {
-  const reset = useRef<HTMLDialogElement>(null);
+  const reset = useConfirmation();
   const [group, set] = useState<Group>("idle");
   const settings = library.profile?.settings ?? defaults;
   const [local, update] = useState(settings);
@@ -464,42 +454,31 @@ export function EffectsPanel({ library, signal }: { library: Library; signal: Si
         </label>
         <button
           onClick={() => {
-            if (Array.isArray(part) && part.length) reset.current?.showModal();
+            if (Array.isArray(part) && part.length)
+              reset.ask({
+                title: "Reset " + groups[group] + "?",
+                message: "Replace the effects in this state with the Default settings?",
+                action: "Reset",
+                apply: () => change({ [group]: defaults[group] }),
+              });
             else change({ [group]: defaults[group] });
           }}
         >
           Reset state
         </button>
       </div>
-      <dialog ref={reset} aria-labelledby="reset-heading">
-        <h2 id="reset-heading">Reset {groups[group]}?</h2>
-        <p>Replace the effects in this state with the Default settings?</p>
-        <div className={css.presets}>
-          <button autoFocus onClick={() => reset.current?.close()}>
-            Cancel
-          </button>
-          <button
-            className={css.confirm}
-            onClick={() => {
-              reset.current?.close();
-              change({ [group]: defaults[group] });
-            }}
-          >
-            Reset
-          </button>
-        </div>
-      </dialog>
-      {!local.motion && (
+      {reset.dialog}
+      <Reveal show={!local.motion}>
         <p>Motion, fades and mic influence are paused. Base appearance settings still apply.</p>
-      )}
+      </Reveal>
       <div className={css.groups}>
         {(Object.keys(groups) as Group[]).map((g) => (
-          <button key={g} aria-pressed={g === group} onClick={() => set(g)}>
+          <button key={g} aria-pressed={g === group} onClick={() => navigate(() => set(g))}>
             {groups[g]}
           </button>
         ))}
       </div>
-      <div key={group}>
+      <div key={group} className={css.state}>
         {Array.isArray(part) ? (
           <EffectRack
             rows={part}
@@ -516,17 +495,16 @@ export function EffectsPanel({ library, signal }: { library: Library; signal: Si
               />
               Crossfade artwork
             </label>
-            {(Object.keys(transitions) as (keyof typeof transitions)[]).map((k) =>
-              k === "duration" && !part.fade ? null : (
+            {(Object.keys(transitions) as (keyof typeof transitions)[]).map((k) => (
+              <Reveal key={k} show={k !== "duration" || part.fade}>
                 <Strength
-                  key={k}
                   range={transitions[k]}
                   control={part[k]}
                   change={(v) => patch({ [k]: v })}
                   signal={local.motion ? signal : still}
                 />
-              ),
-            )}
+              </Reveal>
+            ))}
             <p>
               Use zero for an instant change.{" "}
               {group === "enter"

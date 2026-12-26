@@ -87,17 +87,18 @@ try {
   assert.equal(await page.locator("details[data-kind][open]").count(), 2);
   const heading = page.locator('details[data-kind="breath"] summary');
   await heading.click();
-  assert.ok(await label("Breathing phase value").isHidden());
+  await label("Breathing phase value").waitFor({ state: "hidden" });
   await heading.click();
   assert.equal(await label("Breathing phase value").inputValue(), "50");
   for (const kind of ["brightness", "opacity", "scale", "rotation", "shake", "glow"])
     await add.selectOption(kind);
   await add.waitFor({ state: "detached" });
   await byName("Remove Float").click();
-  await byName("Cancel").click();
+  await page.locator("dialog[open]").getByRole("button", { name: "Cancel" }).click();
   assert.equal(await add.count(), 0);
   await byName("Remove Float").click();
-  await byName("Remove").click();
+  await page.locator("dialog[open]").getByRole("button", { name: "Remove" }).click();
+  await add.waitFor();
   assert.equal(
     await add
       .locator("option:enabled")
@@ -106,13 +107,53 @@ try {
     "Float",
   );
   await byName("Reset state").click();
-  await byName("Cancel").click();
+  await page.locator("dialog[open]").getByRole("button", { name: "Cancel" }).click();
   await byName("Remove Breathing").waitFor();
   await byName("Delete effect preset").click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  const warning = page.locator("dialog[open]");
+  assert.match(await warning.innerText(), /Delete effect preset/);
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), "Cancel");
+  await page.keyboard.press("Escape");
+  await warning.waitFor({ state: "detached" });
+  await tab("Audio").click();
+  await tab("Effects").click();
+  await byName("Delete effect preset").waitFor();
+  assert.equal(await warning.count(), 0);
+  assert.equal(await label("Effect preset").locator("option:checked").textContent(), name);
+  await byName("Delete effect preset").click();
+  await warning.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   if (original) await label("Effect preset").selectOption(original);
   console.log("Blank preset, drawers, unique effects, phase and confirmed removal passed");
+  // Only delete the temporary copies created by this check.
+  for (const global of [true, false]) {
+    const picker = label(global ? "Global preset" : "Character");
+    const originalId = await picker.inputValue();
+    const copy = "Temporary " + (global ? "preset " : "character ") + Date.now();
+    async function action(name) {
+      if (global) await label("Manage global presets").click();
+      const actions = global ? page.locator("header details button") : picker.locator("../button");
+      await actions.filter({ hasText: name }).click();
+    }
+    await action("Duplicate");
+    await warning.getByRole("textbox").fill(copy);
+    await warning.getByRole("button", { name: "Duplicate" }).click();
+    await warning.waitFor({ state: "detached" });
+    const option = picker.locator("option:checked");
+    assert.equal(await option.textContent(), copy);
+    await action("Delete");
+    assert.ok((await warning.innerText()).includes(copy));
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Cancel");
+    await warning.getByRole("button", { name: "Cancel" }).click();
+    assert.equal(await option.textContent(), copy);
+    await action("Delete");
+    assert.ok((await warning.innerText()).includes(copy));
+    await warning.getByRole("button", { name: "Delete" }).click();
+    await warning.waitFor({ state: "detached" });
+    assert.equal(await picker.getByRole("option", { name: copy }).count(), 0);
+    await picker.selectOption(originalId);
+  }
+  console.log("Confirmed deletion and cancellation for temporary global and character presets");
 } finally {
   await browser.close();
 }

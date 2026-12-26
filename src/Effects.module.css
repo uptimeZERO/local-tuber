@@ -203,7 +203,28 @@
 .editor .add select:hover {
   background: var(--secondary);
 }
-.editor .confirm {
-  background: var(--accent);
-  color: #15141a;
+
+@media (prefers-reduced-motion: no-preference) {
+  .drawer summary svg {
+    transition: transform 190ms var(--ease-out);
+  }
+  .drawer {
+    transition: border-color 180ms;
+  }
+  .drawer,
+  .add,
+  .state {
+    animation: reveal 180ms var(--ease-out);
+  }
+  .groups button {
+    transition:
+      color 140ms,
+      background-color 170ms;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    translate: 0 5px;
+  }
 }
