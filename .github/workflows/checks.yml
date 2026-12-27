@@ -34,10 +34,34 @@ jobs:
         run: |
           $app = Start-Process -FilePath src-tauri/target/release/local-tuber.exe -PassThru -WindowStyle Hidden
           try {
-            Invoke-WebRequest http://127.0.0.1:17831/overlay -MaximumRetryCount 10 -RetryIntervalSec 1 | Out-Null
+            # A refused connection during cold startup has no HTTP response to retry.
+            $startup = [Diagnostics.Stopwatch]::StartNew()
+            while ($true) {
+              if ($app.HasExited) {
+                throw "Local Tuber exited during startup with code $($app.ExitCode)"
+              }
+              try {
+                $endpoint = 'http://127.0.0.1:17831/overlay'
+                Invoke-WebRequest $endpoint -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop | Out-Null
+                $endpoint = 'http://127.0.0.1:19238/json/list'
+                $targets = Invoke-RestMethod $endpoint -TimeoutSec 2 -ErrorAction Stop
+                if ($targets.url -contains 'http://tauri.localhost/') { break }
+                $reason = 'Main WebView is not ready'
+              } catch {
+                $reason = $_.Exception.Message
+              }
+              if ($startup.Elapsed.TotalSeconds -ge 60) {
+                throw "Timed out waiting for $endpoint ($reason)"
+              }
+              Start-Sleep -Milliseconds 250
+            }
+            Write-Host "Overlay and panel ready after $($startup.ElapsedMilliseconds) ms"
             node tests/smoke.mjs
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             node tests/panel-smoke.mjs
           } finally {
-            $app.CloseMainWindow() | Out-Null
+            if (!$app.HasExited) {
+              $app.CloseMainWindow() | Out-Null
+              if (!$app.WaitForExit(3000)) { $app.Kill() }
+            }
           }
