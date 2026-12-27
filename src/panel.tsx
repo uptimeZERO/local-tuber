@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { Avatar, type Snapshot } from "./Avatar";
 import css from "./Panel.module.css";
+import { Settings, SettingsButton } from "./Settings";
 
 type Status = [string, string | null, Snapshot];
 const tabs = ["audio", "effects", "actions"] as const;
@@ -123,6 +124,7 @@ function Panel() {
         <button disabled={!url || !!error} onClick={copyUrl}>
           {copy}
         </button>
+        <SettingsButton report={library.report} />
       </header>
       <Reveal show={!!library.error}>
         <p className={css.error} role="alert">
@@ -336,4 +338,9 @@ function Panel() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<Panel />);
+const settings = location.hash === "#settings";
+if (settings) {
+  document.getElementById("splash")?.remove();
+  document.getElementById("root")!.inert = false;
+}
+createRoot(document.getElementById("root")!).render(settings ? <Settings /> : <Panel />);

@@ -1,1 +1,1 @@
-{ "identifier": "panel", "windows": ["main"], "permissions": ["core:default"] }
+{ "identifier": "panel", "windows": ["main", "settings"], "permissions": ["core:default"] }

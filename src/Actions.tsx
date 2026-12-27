@@ -12,6 +12,7 @@ type Item = {
   kind: string;
   name: string;
   remaining: number;
+  shortcut: string | null;
   paused: boolean;
 };
 type State = { items: Item[]; art?: Art | null; effects?: Effects | null };
@@ -45,6 +46,10 @@ export function useActions() {
 type Actions = ReturnType<typeof useActions>;
 
 function Countdown({ item, received }: { item: Item; received: number }) {
+  if (item.shortcut) return <>{item.shortcut}</>;
+  return <Timer item={item} received={received} />;
+}
+function Timer({ item, received }: { item: Item; received: number }) {
   const [now, set] = useState(() => performance.now());
   useEffect(() => {
     const interval = setInterval(() => set(performance.now()), 250);
@@ -251,7 +256,8 @@ export function ActionsPanel({ actions, library }: { actions: Actions; library: 
                     </>
                   ) : (
                     <>
-                      {item.paused ? "Paused" : "Waiting"} · {Math.ceil(item.remaining / 1000)}s
+                      {item.paused ? "Paused" : "Waiting"} ·{" "}
+                      {item.shortcut ?? Math.ceil(item.remaining / 1000) + "s"}
                     </>
                   )}
                 </div>

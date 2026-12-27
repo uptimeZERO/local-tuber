@@ -372,7 +372,8 @@ function EffectPresets({ library }: { library: Library }) {
                 confirmation.ask({
                   title: "Delete effect preset “" + profile!.name + "”?",
                   message:
-                    "Every preset using it will return to Default effects. This cannot be undone.",
+                    "Every preset using it will return to Default effects. This cannot be undone." +
+                    library.shortcutWarning("effect", profile!.id),
                   action: "Delete",
                   apply: () => edit({ type: "deleteEffect" }),
                 });

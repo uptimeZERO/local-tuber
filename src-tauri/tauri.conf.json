@@ -1,6 +1,6 @@
 {
   "productName": "Local Tuber",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "identifier": "app.localtuber.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",

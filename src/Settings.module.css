@@ -1,0 +1,191 @@
+.gear {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--secondary);
+  color: #eef2fc;
+}
+.gear:hover {
+  color: var(--audio);
+}
+.gear span {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  background: var(--pink);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.settings {
+  max-width: 780px;
+  margin: auto;
+  padding: 24px 26px;
+  font-size: 14px;
+}
+.settings h1 {
+  font-size: 23px;
+}
+.settings h2 {
+  font-size: 17px;
+  outline: none;
+  color: var(--audio);
+  margin: 0;
+}
+.settings p {
+  margin: 6px 0 0;
+  color: #bcc4d6;
+}
+.settings [role="alert"] {
+  color: #ffadac;
+  margin-block: 10px;
+}
+.settings button {
+  font-size: 14px;
+  padding: 9px 13px;
+}
+.heading,
+.buttons,
+.combo,
+.settings li,
+.enable,
+.check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.heading {
+  justify-content: space-between;
+  min-height: 40px;
+}
+.settings > div > .heading {
+  margin: 20px 0 12px;
+  border-top: 1px solid #343846;
+  padding-top: 16px;
+}
+.settings input[type="checkbox"] {
+  accent-color: var(--audio);
+  margin: 0;
+  width: 16px;
+  height: 16px;
+}
+.settings ul {
+  padding: 0;
+  list-style: none;
+}
+.settings li,
+.empty,
+.settings form {
+  background: #1b1e29;
+  border: 1px solid #353a4a;
+  border-radius: 14px;
+  padding: 18px;
+}
+.empty {
+  color: #c1c7d3;
+  line-height: 1.65;
+}
+.settings li {
+  margin-bottom: 10px;
+}
+.settings li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.settings kbd {
+  color: var(--audio);
+  background: #10131b;
+  border: 1px solid #36535e;
+  border-radius: 7px;
+  padding: 5px 9px;
+  font:
+    600 13px "Segoe UI",
+    sans-serif;
+  display: inline-block;
+  margin-bottom: 8px;
+}
+.settings strong {
+  display: block;
+}
+.settings li button,
+.settings form button[type="button"] {
+  background: var(--secondary);
+  color: #eff3fa;
+}
+.settings li button.remove {
+  background: transparent;
+  color: #ffa6ae;
+}
+.settings form button[aria-pressed="true"] {
+  background: var(--audio);
+  color: #10131b;
+}
+.settings fieldset {
+  padding: 0;
+  min-width: 0;
+  border: 0;
+  margin: 0;
+}
+.settings legend,
+.fields label,
+.enable {
+  font-weight: 600;
+}
+.settings legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+.combo select {
+  min-width: 100px;
+}
+.combo button {
+  flex: 1;
+}
+.fields,
+.modes {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+}
+.fields {
+  margin-block: 16px;
+}
+.fields input,
+.fields select {
+  display: block;
+  font-weight: 400;
+  width: 100%;
+  height: 40px;
+  margin-top: 6px;
+}
+.modes {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.buttons {
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+.check {
+  padding-top: 14px;
+}
+@media (max-width: 580px) {
+  .settings {
+    padding: 16px;
+  }
+  .settings form,
+  .settings li {
+    padding: 12px;
+  }
+  .settings button {
+    padding-inline: 9px;
+  }
+  .combo {
+    gap: 5px;
+  }
+}

@@ -109,6 +109,7 @@ fn main() {
             });
             library.start_actions(app.handle().clone());
             app.manage(library.clone());
+            library::hotkeys::setup(app.handle());
             let state = AppState {
                 feed,
                 library,
@@ -119,11 +120,21 @@ fn main() {
             app.manage(state);
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                if let Some(settings) = window.get_webview_window("settings") {
+                    let _ = settings.destroy();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             status,
             library::pick_media,
             library::library_state,
             library::edit_preset,
+            library::hotkeys::save_hotkeys,
+            library::hotkeys::open_settings,
+            library::hotkeys::hotkey_status,
             library::actions::action_state,
             library::actions::run_action,
             audio::audio_action,

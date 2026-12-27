@@ -9,7 +9,17 @@ import css from "./Panel.module.css";
 
 type Preset = { name: string; id: string; art: Art };
 type GlobalPreset = { name: string; id: string; character: string; effect: string | null };
-type View = {
+export type Binding = {
+  shortcut: string;
+  target: { kind: "character" | "effect" | "global"; id: string | null };
+  mode: "press" | "hold" | "toggle" | "timed";
+  seconds: number;
+  replace: boolean;
+  overlap: "queue" | "pause" | "interrupt";
+};
+export type View = {
+  generation: number;
+  hotkeys: { enabled: boolean; bindings: Binding[] };
   globals: GlobalPreset[];
   thresholds: Thresholds;
   presets: Preset[];
@@ -43,12 +53,24 @@ export function useLibrary() {
   const [view, setView] = useState<View>();
   const [error, report] = useState("");
   const counter = useRef(0);
+  function accept(next: View) {
+    setView((old) => (old && old.generation > next.generation ? old : next));
+  }
+  function shortcutWarning(kind: Binding["target"]["kind"], id: string) {
+    const keys = view?.hotkeys?.bindings
+      .filter((b) => b.target.kind === kind && b.target.id === id)
+      .map((b) => b.shortcut);
+    return keys?.length ? " Deleting this preset also removes " + keys.join(", ") + "." : "";
+  }
   useEffect(() => {
-    void invoke<View>("library_state")
-      .then(setView)
+    const changes = listen<View>("library-changed", ({ payload }) => accept(payload));
+    void changes
+      .then(() => invoke<View>("library_state"))
+      .then(accept)
       .catch((e) => report(String(e)));
     const sub = listen<string>("library-error", (e) => report(e.payload));
     return () => {
+      void changes.then((stop) => stop());
       void sub.then((stop) => stop());
     };
   }, []);
@@ -62,10 +84,11 @@ export function useLibrary() {
       const updated = await invoke<View>("edit_preset", {
         active: current?.id,
         global: selection?.id,
+        effect: selection?.effect,
         edit,
       });
       if (ticket === counter.current) {
-        setView(updated);
+        accept(updated);
         report("");
       }
       return true;
@@ -74,7 +97,18 @@ export function useLibrary() {
       return false;
     }
   }
-  return { selection, current, view, edit, error, report, resolve, profile };
+  return {
+    selection,
+    current,
+    view,
+    edit,
+    error,
+    report,
+    resolve,
+    profile,
+    accept,
+    shortcutWarning,
+  };
 }
 export type Library = ReturnType<typeof useLibrary>;
 
@@ -110,11 +144,13 @@ export function Presets({ library, global = false }: { library: Library; global?
       const title = global ? selected!.name : characterLabel(selected!.name);
       confirmation.ask({
         title: "Delete " + kind + " “" + title + "”?",
-        message: global
-          ? "The character and effects will stay in your library. This preset cannot be restored."
-          : "All presets using this character will switch to “" +
-            characterLabel(replacement!.name) +
-            "”. This cannot be undone.",
+        message:
+          (global
+            ? "The character and effects will stay in your library. This preset cannot be restored."
+            : "All presets using this character will switch to “" +
+              characterLabel(replacement!.name) +
+              "”. This cannot be undone.") +
+          library.shortcutWarning(global ? "global" : "character", selected!.id),
         action: "Delete",
         apply: () => edit({ type: global ? "deleteGlobal" : "delete" }),
       });

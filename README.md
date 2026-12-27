@@ -7,7 +7,7 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.5.3**
+**Windows x64 preview · 0.5.4**
 
 Meet **Pixel**, Local Tuber’s headset-wearing cat and mascot. Use Pixel’s artwork or bring your own. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
@@ -19,7 +19,7 @@ That felt like a lot to ask for something so simple. So I built Local Tuber. I w
 
 ## Get started
 
-1. Run `Local Tuber_0.5.3_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.5.4_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. Under the preview, choose **Replace** for each pose or keep the built-in cat. Select **Test speaking** to check the second pose.
 4. When you see **Server online**, select **Copy overlay URL**.
@@ -75,6 +75,23 @@ Choose what happens **When busy** for each new action.
 | Pause & resume | Pause the running action, play the new one, then resume the remaining time.                  |
 
 Use **Skip** to advance, **Remove** to drop a waiting or paused action, or **Stop all** to return to your current selections. Changes you make to saved presets during an action still apply when it ends. Actions last 1–3,600 seconds, with up to 100 actions including the running one. The queue clears when you quit.
+
+## Switch presets with global hotkeys
+
+Open **Settings** with the gear in the header and choose **+ Add hotkey**. Select your modifiers and main key, then choose a global, character or effect preset. Use a function key alone or combine a letter or number with Ctrl, Alt or the system key. Select **Save hotkey**, then turn on **Enable hotkeys**. Hotkeys start disabled with no shortcuts assigned.
+
+| Behaviour | What happens                                                                                        |
+| --------- | --------------------------------------------------------------------------------------------------- |
+| Press     | Changes your saved preset selection. A running temporary action continues until it finishes.        |
+| Hold      | Applies the temporary preset while you hold the main key. Release it to restore the previous state. |
+| Toggle    | Applies the temporary preset on the first press and restores the previous state on the next.        |
+| Timed     | Runs for 1–3,600 seconds using the same queue options as the Actions tab.                           |
+
+Hold and Toggle pause the current action and resume its remaining time afterwards. Check **Discard the current action** on an individual hotkey to end that action instead. Waiting actions keep their places. Temporary effects use the same merge and replacement options as the Actions tab. You can stop overrides from the queue.
+
+Shortcuts keep working when you close Settings or minimise Local Tuber. Choose combinations you do not use in games or other apps. If a combination is unavailable, change it or release it in the other app. If registration fails at startup, open Settings to see the warning and turn hotkeys off and back on after resolving the conflict.
+
+Renaming a preset keeps its shortcuts. Deleting it removes them after confirmation. Turning hotkeys off keeps the bindings and releases any held or toggled overrides. Windows is the tested platform. macOS and Linux desktop support still need verification.
 
 ## Animate your avatar
 

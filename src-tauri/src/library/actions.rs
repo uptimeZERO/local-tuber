@@ -6,7 +6,7 @@ use std::{
 };
 use tauri::{Emitter, State};
 
-#[derive(Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "id", rename_all = "camelCase")]
 pub enum Target {
     Character(String),
@@ -15,7 +15,7 @@ pub enum Target {
 }
 
 impl Target {
-    fn name<'a>(&self, book: &'a Book) -> Option<&'a str> {
+    pub(super) fn name<'a>(&self, book: &'a Book) -> Option<&'a str> {
         match self {
             Self::Character(id) => book
                 .presets
@@ -47,7 +47,7 @@ impl Target {
     }
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Overlap {
     #[default]
@@ -71,6 +71,11 @@ pub enum Command {
         key: u64,
     },
     Clear,
+    #[serde(skip)]
+    Latch {
+        binding: super::hotkeys::Binding,
+        release: bool,
+    },
 }
 
 struct Entry {
@@ -78,6 +83,7 @@ struct Entry {
     target: Target,
     replace: bool,
     remaining: Duration,
+    latch: Option<String>,
     paused: bool,
 }
 
@@ -95,6 +101,7 @@ struct Item {
     name: String,
     paused: bool,
     remaining: u64,
+    shortcut: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -110,15 +117,66 @@ impl Queue {
     }
 
     fn advance(&mut self, now: Instant) {
-        self.deadline = self.items.front_mut().map(|item| {
+        self.deadline = self.items.front_mut().and_then(|item| {
             item.paused = false;
-            now + item.remaining
+            item.latch.is_none().then(|| now + item.remaining)
         });
+    }
+
+    fn enqueue(&mut self, mut item: Entry, overlap: Overlap, now: Instant) -> Result<()> {
+        if self.items.len() >= 100 && overlap != Overlap::Interrupt {
+            return Err("The queue is full. Remove an action first.");
+        }
+        self.serial += 1;
+        item.key = self.serial;
+        match overlap {
+            Overlap::Queue => self.items.push_back(item),
+            Overlap::Interrupt => {
+                self.items.pop_front();
+                self.items.push_front(item);
+            }
+            Overlap::Pause => {
+                if let Some(current) = self.items.front_mut() {
+                    if let Some(end) = self.deadline {
+                        current.remaining = end.saturating_duration_since(now);
+                    }
+                    current.paused = true;
+                }
+                self.items.push_front(item)
+            }
+        }
+        Ok(())
     }
 
     fn apply(&mut self, book: &Book, command: Command, now: Instant) -> Result<()> {
         let previous = self.current();
         match command {
+            Command::Latch { binding, release } => {
+                if let Some(index) = self
+                    .items
+                    .iter()
+                    .position(|entry| entry.latch.as_ref() == Some(&binding.shortcut))
+                {
+                    self.items.remove(index);
+                } else if !release {
+                    binding
+                        .target
+                        .name(book)
+                        .ok_or("That preset no longer exists.")?;
+                    self.enqueue(
+                        Entry {
+                            key: 0,
+                            target: binding.target,
+                            replace: binding.replace,
+                            remaining: Duration::ZERO,
+                            paused: false,
+                            latch: Some(binding.shortcut),
+                        },
+                        binding.overlap,
+                        now,
+                    )?;
+                }
+            }
             Command::Start {
                 target,
                 seconds,
@@ -129,32 +187,18 @@ impl Queue {
                 if !(1..=3600).contains(&seconds) {
                     return Err("Choose a duration between 1 and 3600 seconds.");
                 }
-                if self.items.len() >= 100 && !matches!(overlap, Overlap::Interrupt) {
-                    return Err("The queue is full. Remove an action first.");
-                }
-                self.serial += 1;
-                let item = Entry {
-                    key: self.serial,
-                    target,
-                    replace,
-                    remaining: Duration::from_secs(seconds.into()),
-                    paused: false,
-                };
-                match overlap {
-                    Overlap::Queue => self.items.push_back(item),
-                    Overlap::Interrupt => {
-                        self.items.pop_front();
-                        self.items.push_front(item);
-                    }
-                    Overlap::Pause => {
-                        if let (Some(current), Some(end)) = (self.items.front_mut(), self.deadline)
-                        {
-                            current.remaining = end.saturating_duration_since(now);
-                            current.paused = true;
-                        }
-                        self.items.push_front(item);
-                    }
-                }
+                self.enqueue(
+                    Entry {
+                        key: 0,
+                        target,
+                        replace,
+                        remaining: Duration::from_secs(seconds.into()),
+                        paused: false,
+                        latch: None,
+                    },
+                    overlap,
+                    now,
+                )?;
             }
             Command::Cancel { key } => self.items.retain(|item| item.key != key),
             Command::Clear => self.items.clear(),
@@ -217,7 +261,9 @@ impl Store {
             .enumerate()
             .map(|(i, item)| {
                 let remaining = if i == 0 {
-                    self.queue.deadline.unwrap().saturating_duration_since(now)
+                    self.queue
+                        .deadline
+                        .map_or(Duration::ZERO, |end| end.saturating_duration_since(now))
                 } else {
                     item.remaining
                 };
@@ -230,6 +276,7 @@ impl Store {
                         Target::Effect(_) => "Effect",
                     },
                     paused: item.paused,
+                    shortcut: item.latch.clone(),
                     remaining: remaining.as_millis() as u64,
                 }
             })
@@ -456,5 +503,55 @@ mod tests {
         let state = lib.inner.lock().unwrap();
         assert_eq!(state.queue.current(), Some(3));
         assert_eq!(state.queue.items.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod hotkey_tests {
+    use super::*;
+    #[test]
+    fn latch_pauses_without_a_deadline_and_interrupt_discards_only_current() {
+        let book = Book::new(Default::default());
+        let mut q = Queue::default();
+        let at = Instant::now();
+        let t = |n| at + Duration::from_secs(n);
+        let timed = || Command::Start {
+            target: Target::Effect(None),
+            seconds: 20,
+            overlap: Overlap::Queue,
+            replace: false,
+        };
+        let latch = |key: &str, release, overlap| {
+            let binding = serde_json::from_value(serde_json::json!({
+              "shortcut":key,"target":{"kind":"effect","id":null},"seconds":10,
+              "mode":"hold","replace":false,"overlap":overlap
+            }))
+            .unwrap();
+            Command::Latch { binding, release }
+        };
+        q.apply(&book, timed(), t(0)).unwrap();
+        q.apply(&book, timed(), t(1)).unwrap();
+        q.apply(&book, latch("F1", false, Overlap::Pause), t(3))
+            .unwrap();
+        assert!(q.deadline.is_none());
+        assert!(q.items[1].paused);
+        q.apply(&book, latch("F2", false, Overlap::Pause), t(4))
+            .unwrap();
+        q.apply(&book, latch("F1", true, Overlap::Pause), t(9))
+            .unwrap();
+        assert!(q.deadline.is_none());
+        q.apply(&book, latch("F2", false, Overlap::Pause), t(10))
+            .unwrap();
+        assert_eq!(q.deadline, Some(t(27)));
+        q.apply(&book, latch("F1", false, Overlap::Interrupt), t(12))
+            .unwrap();
+        q.apply(&book, latch("F1", true, Overlap::Interrupt), t(15))
+            .unwrap();
+        assert_eq!(q.current(), Some(2));
+        assert_eq!(q.deadline, Some(t(35)));
+        q.apply(&book, Command::Clear, t(16)).unwrap();
+        q.apply(&book, latch("F1", true, Overlap::Pause), t(17))
+            .unwrap();
+        assert!(q.items.is_empty());
     }
 }

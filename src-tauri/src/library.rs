@@ -76,6 +76,8 @@ struct Book {
     globals: Vec<Global>,
     presets: Vec<Preset>,
     effects: Vec<Profile>,
+    #[serde(default)]
+    hotkeys: hotkeys::Config,
     thresholds: Thresholds,
 }
 #[derive(Deserialize)]
@@ -131,6 +133,7 @@ impl Book {
         let character = Preset::new("Default".into());
         Self {
             version: 2,
+            hotkeys: Default::default(),
             port: default_port(),
             active: 0,
             thresholds,
@@ -169,6 +172,7 @@ impl Book {
             .unzip();
         Some(Self {
             version: 2,
+            hotkeys: Default::default(),
             port: old.port,
             active: old.active,
             thresholds,
@@ -411,6 +415,7 @@ impl Book {
 }
 
 pub mod actions;
+pub mod hotkeys;
 struct Store {
     queue: actions::Queue,
     book: Book,
@@ -426,8 +431,9 @@ pub struct Library {
     root: PathBuf,
     feed: Feed,
 }
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct View {
+    generation: u64,
     #[serde(flatten)]
     book: Book,
     folder: PathBuf,
@@ -515,8 +521,10 @@ impl Library {
         self.file(&url)
     }
     fn view(&self) -> View {
+        let state = self.inner.lock().unwrap();
         View {
-            book: self.inner.lock().unwrap().book.clone(),
+            generation: state.generation,
+            book: state.book.clone(),
             folder: self.root.join("media"),
         }
     }
@@ -534,7 +542,11 @@ impl Library {
             }
         }
         let old = state.book.current().art.clone();
+        let deleting = matches!(edit, Edit::Delete | Edit::DeleteGlobal | Edit::DeleteEffect);
         state.book.apply(edit)?;
+        if deleting {
+            state.book.prune_hotkeys();
+        }
         for src in old.sources() {
             if filename(src).is_some() && !state.book.registered().any(|s| s == src) {
                 state.removed.insert(src.clone());
@@ -545,6 +557,7 @@ impl Library {
         self.publish_edit(&mut state);
         Ok((
             View {
+                generation: state.generation,
                 book: state.book.clone(),
                 folder: self.root.join("media"),
             },
@@ -668,21 +681,48 @@ pub fn edit_preset(
     audio: State<Audio>,
     active: String,
     global: String,
+    effect: Option<String>,
     edit: Edit,
 ) -> Result<View> {
+    // A global hotkey can switch effects while a confirmation is open.
+    if matches!(
+        edit,
+        Edit::DeleteEffect | Edit::RenameEffect { .. } | Edit::CopyEffect { .. }
+    ) && library.inner.lock().unwrap().book.global().effect != effect
+    {
+        return Err("The effect preset changed. Try again.");
+    }
     let sync = matches!(edit, Edit::Thresholds { .. });
+    let deleting = matches!(edit, Edit::Delete | Edit::DeleteGlobal | Edit::DeleteEffect);
+    let notify = app.get_webview_window("settings").is_some()
+        && match edit {
+            Edit::Thresholds { .. } | Edit::Set { .. } => false,
+            Edit::Effects { .. } => library.inner.lock().unwrap().book.profile().is_none(),
+            _ => true,
+        };
     let (view, generation) = library.edit(&active, &global, edit)?;
+    if deleting {
+        hotkeys::sync_deletions(&app, &view.book.hotkeys);
+    }
+    if notify {
+        let _ = app.emit_to("settings", "library-changed", &view);
+    }
     if sync {
         audio.set_thresholds(view.book.thresholds);
     }
-    let lib = library.inner().clone();
-    tauri::async_runtime::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(250)).await;
-        if let Err(e) = lib.flush(Some(generation)) {
-            let _ = app.emit_to("main", "library-error", e);
-        }
-    });
+    library.save_later(app, generation);
     Ok(view)
+}
+impl Library {
+    fn save_later(&self, app: tauri::AppHandle, generation: u64) {
+        let lib = self.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            if let Err(e) = lib.flush(Some(generation)) {
+                let _ = app.emit_to("main", "library-error", e);
+            }
+        });
+    }
 }
 
 #[cfg(test)]

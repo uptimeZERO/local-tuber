@@ -111,7 +111,7 @@ The 30-minute rendering test used two 800 × 800 browser sources in portable OBS
 - [x] **0.5.1** Move action controls and the queue from Settings into a yellow Actions tab beside Audio and Effects. Use a single scrolling area and link the preview countdown to the queue.
 - [x] **0.5.2** Keep the queue heading stationary and animate queue entries and exits. Respect reduced motion, including preference changes during an exit.
 - [x] **0.5.3** Inset dropdown arrows and show Pixel during desktop startup with a dark native background and reduced-motion support.
-- [ ] **0.5.4** Add opt-in global hotkeys for global, character and effect presets. Support press, hold, timed and toggle actions. Handle conflicts, key repeat, deletion and focus changes.
+- [x] **0.5.4** Add opt-in global hotkeys for global, character and effect presets in a separate Settings window opened from the header. Support Press, Hold, Timed and Toggle. Hold and Toggle pause the running action by default with a per-hotkey option to discard it. Handle conflicts, key repeat, deletion and focus changes.
 - [ ] **0.5.5** Add opt-in authenticated loopback control and local executable commands. Expose selection, temporary actions, cancellation, lists and status. Publish events for speech, preset changes, action completion, mute and connection loss. Keep overlay access read-only. Use per-client revocable credentials, explicit permissions for audio control and no raw audio, arbitrary files or shell access. Do not accept preset creation or editing from general integrations.
 - [ ] **0.5.6** Add a settings action builder with test and copy controls, Streamer.bot instructions and generic examples. Verify another automation client. No focus stealing, cloud accounts or third-party credentials required.
 - [ ] **0.5.7** Evaluate an opt-in bundled stdio MCP server with generated client configuration. Only MCP may request separate permission for external preset creation and editing. Validate changes and explain client privacy implications.
@@ -120,6 +120,8 @@ The 30-minute rendering test used two 800 × 800 browser sources in portable OBS
 **Pass when** actions work while minimised, the preview agrees with the overlay, temporary changes restore the latest saved selection, and integrations can be disabled without interrupting normal use.
 
 **Windows verification, 0.5.0.** The isolated desktop build exercised merge, replacement, skip, pause, timed resume and cancellation against the overlay feed. Two queued actions advanced while minimised with an unchanged preset file. Rust tests covered matching glow, added shake, preserved breathing, interruption, deleted targets and edits during an override. This stage exposes only desktop controls. Third-party integrations and other platforms remain unverified.
+
+**Windows verification, 0.5.4.** With both QA windows minimised, simulated F23 input reached the native OS shortcut handler. The isolated overlay changed artwork for Press, Hold, Toggle and Timed. Verified restoration, discard, restart registration and an unavailable shortcut reserved by a second process. Rust tests cover duplicates, repeat suppression, pause and resume, preset renames and deletion. Physical keyboard layouts, macOS and Linux remain unverified.
 
 ### 6. Package and document
 
