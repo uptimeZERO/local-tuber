@@ -67,6 +67,96 @@ try {
     env: { ...process.env, LOCAL_TUBER_TOKEN: first },
   });
   assert.deepEqual(JSON.parse(cli), state);
+  // Use a private clipboard substitute so testing never touches the user's clipboard.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      configurable: true,
+      value: async (value) => {
+        window.copied = value;
+      },
+    });
+  });
+  await button("Action builder").click();
+  const field = (name) =>
+    page.getByRole(
+      name === "Seconds" ? "spinbutton" : name === "Replace all effects" ? "checkbox" : "combobox",
+      { name, exact: true },
+    );
+  const test = button("Test action");
+  await field("Preset type").selectOption("effect");
+  await field("Seconds").fill("0");
+  assert.ok(await button("Copy Arguments").isDisabled());
+  await field("Seconds").fill("30");
+  await field("When busy").selectOption("pause");
+  await field("Replace all effects").check();
+  const copy = async (label) => {
+    await button("Copy " + label).click();
+    return page.evaluate(() => window.copied);
+  };
+  assert.equal((await copy("Command")).toLowerCase(), exe.toLowerCase());
+  const args = await copy("Arguments");
+  assert.equal(args, "--control start effect default 30 pause replace");
+  await button("HTTP").click();
+  assert.equal(await copy("POST URL"), url);
+  const body = await copy("JSON body");
+  assert.deepEqual(JSON.parse(body), {
+    type: "action",
+    command: {
+      type: "start",
+      target: { kind: "effect", id: null },
+      seconds: 30,
+      overlap: "pause",
+      replace: true,
+    },
+  });
+  await test.click();
+  await page.getByText(/Action submitted · Queue key/).waitFor();
+  const checkQueue = async (key) => {
+    const { queue } = await run(status);
+    assert.deepEqual(queue, [
+      { key, target: { kind: "effect", id: null }, paused: false, replace: true },
+    ]);
+    await run({ type: "action", command: { type: "cancel", key } });
+  };
+  await checkQueue((await run(status)).queue[0].key);
+  const env = { ...process.env, LOCAL_TUBER_TOKEN: first };
+  const issued = execFileSync(exe, args.split(" "), { env, timeout: 8000, encoding: "utf8" });
+  await checkQueue(JSON.parse(issued).key);
+  const script = `$ErrorActionPreference='Stop'
+    $headers=@{Authorization="Bearer $env:LOCAL_TUBER_TOKEN"}
+    $response=Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17832/v1' -Headers $headers -ContentType 'application/json' -Body $env:TUBER_BODY
+    $response.key`;
+  const ps = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    env: { ...env, TUBER_BODY: body },
+    timeout: 15000,
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  await checkQueue(Number(ps));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const operation = field("Action");
+  await operation.selectOption("mute");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.ok(await test.isDisabled());
+  await field("Test client").selectOption({ label: "Second" });
+  await test.click();
+  await page
+    .locator("pre")
+    .filter({ hasText: /Start microphone capture/ })
+    .waitFor();
+  await operation.selectOption("select");
+  await test.click();
+  await button("Cancel").click();
+  await operation.selectOption("status");
+  await test.click();
+  await page.locator("pre").filter({ hasText: "selection" }).waitFor();
+  await page.evaluate(() => {
+    delete navigator.clipboard.writeText;
+    delete window.copied;
+  });
+  await button("Integrations").click();
+  await enabled.waitFor();
+  console.log("Builder test, clipboard outputs, CLI and PowerShell automation passed");
   const list = await run({ type: "list" });
   for (const presets of Object.values(list))
     for (const preset of presets) assert.deepEqual(Object.keys(preset).sort(), ["id", "name"]);

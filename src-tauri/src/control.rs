@@ -215,7 +215,10 @@ pub fn integrations(window: tauri::WebviewWindow, change: Change) -> Result<Valu
         .iter()
         .map(|c| json!({"name":c.name,"audio":c.audio,"id":c.id}))
         .collect::<Vec<_>>();
-    Ok(json!({"enabled":config.enabled,"clients":clients,"token":token,"problem":service.problem}))
+    let executable = std::env::current_exe().ok();
+    Ok(
+        json!({"executable":executable,"enabled":config.enabled,"clients":clients,"token":token,"problem":service.problem}),
+    )
 }
 
 #[derive(Clone)]
@@ -225,7 +228,7 @@ struct Api {
 }
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
-enum Request {
+pub enum Request {
     List,
     Status,
     Select { target: Target },
@@ -240,29 +243,59 @@ async fn command(
 ) -> Result<Response, StatusCode> {
     let config = api.config.lock().unwrap();
     let client = config.authorize(&headers)?;
-    let library = api.app.state::<Library>();
-    let audio = api.app.state::<Audio>();
-    let result = match request {
+    if matches!(request, Request::Mute { .. }) && !client.audio {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let result = execute(&api.app, request);
+    let (code, body) = match result {
+        Ok(value) => (StatusCode::OK, value),
+        Err(error) => (StatusCode::BAD_REQUEST, json!({"error":error})),
+    };
+    Ok((code, [(header::CACHE_CONTROL, "no-store")], Json(body)).into_response())
+}
+
+// A settings test uses a saved client's permissions without retrieving a secret.
+#[tauri::command]
+pub fn test_control(
+    window: tauri::WebviewWindow,
+    client_id: String,
+    request: Request,
+) -> Result<Value, &'static str> {
+    if window.label() != "settings" {
+        return Err("Open Settings to test actions.");
+    }
+    let app = window.app_handle();
+    let service = app.state::<Mutex<Service>>();
+    let service = service.lock().unwrap();
+    let config = service.config.lock().unwrap();
+    if !config.enabled {
+        return Err("Enable integrations first.");
+    }
+    let client = config
+        .clients
+        .iter()
+        .find(|c| c.id == client_id)
+        .ok_or("Choose an existing client.")?;
+    if matches!(request, Request::Mute { .. }) && !client.audio {
+        return Err("This client does not have microphone mute permission.");
+    }
+    execute(app, request)
+}
+
+fn execute(app: &AppHandle, request: Request) -> Result<Value, &'static str> {
+    let library = app.state::<Library>();
+    let audio = app.state::<Audio>();
+    match request {
         Request::List => Ok(library.catalog()),
         Request::Status => {
             let mut status = library.control_status();
             status["audio"] = audio.status();
             Ok(status)
         }
-        Request::Select { target } => library.select(&api.app, target).map(|_| json!({"ok":true})),
+        Request::Select { target } => library.select(app, target).map(|_| json!({"ok":true})),
         Request::Action { command } => library.run(command).map(|key| json!({"ok":true,"key":key})),
-        Request::Mute { muted } => {
-            if !client.audio {
-                return Err(StatusCode::FORBIDDEN);
-            }
-            audio.set_mute(muted).map(|_| json!({"ok":true}))
-        }
-    };
-    let (code, body) = match result {
-        Ok(value) => (StatusCode::OK, value),
-        Err(error) => (StatusCode::BAD_REQUEST, json!({"error":error})),
-    };
-    Ok((code, [(header::CACHE_CONTROL, "no-store")], Json(body)).into_response())
+        Request::Mute { muted } => audio.set_mute(muted).map(|_| json!({"ok":true})),
+    }
 }
 
 async fn events(State(api): State<Api>, headers: HeaderMap) -> Result<Response, StatusCode> {
@@ -312,11 +345,19 @@ fn cli_request(args: &[&str]) -> Result<String, &'static str> {
         [kind @ ("list" | "status")] => json!({"type":kind}),
         [mode @ ("mute" | "unmute")] => json!({"type":"mute","muted":*mode=="mute"}),
         ["select", kind, id] => json!({"type":"select","target":target(kind,id)}),
-        ["start", kind, id, duration] => {
+        ["start", kind, id, duration, options @ ..] => {
+            let (overlap, replace) = match options {
+                [] => ("queue", false),
+                [mode @ ("queue" | "interrupt" | "pause")] => (*mode, false),
+                [mode @ ("queue" | "interrupt" | "pause"), "replace"] if *kind == "effect" => {
+                    (*mode, true)
+                }
+                _ => return Err("Choose queue, pause or interrupt. Only effects support replace."),
+            };
             let seconds = duration
                 .parse::<u32>()
                 .map_err(|_| "Provide a duration in seconds.")?;
-            json!({"type":"action","command":{"type":"start","target":target(kind,id),"seconds":seconds}})
+            json!({"type":"action","command":{"type":"start","target":target(kind,id),"seconds":seconds,"overlap":overlap,"replace":replace}})
         }
         ["cancel", key] => {
             let key = key.parse::<u64>().map_err(|_| "Provide an action key.")?;
@@ -403,6 +444,11 @@ mod tests {
 
     #[test]
     fn cli_uses_the_same_restricted_commands() {
+        let args = ["start", "effect", "default", "10", "pause", "replace"];
+        let body: Value = serde_json::from_str(&cli_request(&args).unwrap()).unwrap();
+        assert_eq!(body["command"]["replace"], true);
+        assert_eq!(body["command"]["overlap"], "pause");
+        assert!(cli_request(&["start", "global", "id", "10", "pause", "replace"]).is_err());
         for args in [
             &["select", "character", "test"][..],
             &["start", "effect", "default", "5"],

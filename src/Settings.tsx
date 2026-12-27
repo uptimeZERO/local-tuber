@@ -1,8 +1,9 @@
 import { useEffect, useState, useRef, ViewTransition } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { ActionBuilder } from "./ActionBuilder";
 import { Integrations } from "./Integrations";
 import { Segments, navigate, Reveal, useConfirmation } from "./Interface";
-import { useLibrary, type Binding, type View } from "./Library";
+import { presetChoices as choices, useLibrary, type Binding, type View } from "./Library";
 import css from "./Settings.module.css";
 
 export function SettingsButton({ report }: { report: (message: string) => void }) {
@@ -56,27 +57,20 @@ const keys = [
   ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
   ...Array.from({ length: 10 }, (_, i) => "Numpad" + i),
 ];
-function choices(view: View, kind: Binding["target"]["kind"]) {
-  if (kind === "global") return view.globals;
-  if (kind === "character")
-    return view.presets.map((p) => ({
-      ...p,
-      name: p.name.toLowerCase() === "default" ? "Pixel (default)" : p.name,
-    }));
-  return [{ id: null, name: "Default" }, ...view.effects];
-}
 
 export function Settings() {
   const [page, setPage] = useState(0);
   return (
     <main className={css.settings}>
       <Segments
-        items={["Hotkeys", "Integrations"]}
+        items={["Hotkeys", "Integrations", "Action builder"]}
         index={page}
         select={(index) => navigate(() => setPage(index))}
       />
       <ViewTransition name="preferences">
-        <section>{page === 0 ? <Hotkeys /> : <Integrations />}</section>
+        <section>
+          {page === 0 ? <Hotkeys /> : page === 1 ? <Integrations /> : <ActionBuilder />}
+        </section>
       </ViewTransition>
     </main>
   );

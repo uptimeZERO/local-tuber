@@ -134,6 +134,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             control::integrations,
+            control::test_control,
             status,
             library::pick_media,
             library::library_state,

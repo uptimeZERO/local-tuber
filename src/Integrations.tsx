@@ -4,7 +4,13 @@ import { navigate, Reveal, useConfirmation } from "./Interface";
 import css from "./Settings.module.css";
 
 type Client = { id: string; name: string; audio: boolean };
-type Access = { enabled: boolean; clients: Client[]; problem: string | null; token: string | null };
+export type Access = {
+  executable: string | null;
+  enabled: boolean;
+  clients: Client[];
+  problem: string | null;
+  token: string | null;
+};
 
 export function Integrations() {
   const [access, setAccess] = useState<Access>();

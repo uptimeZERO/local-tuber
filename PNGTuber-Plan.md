@@ -113,7 +113,7 @@ The 30-minute rendering test used two 800 × 800 browser sources in portable OBS
 - [x] **0.5.3** Inset dropdown arrows and show Pixel during desktop startup with a dark native background and reduced-motion support.
 - [x] **0.5.4** Add opt-in global hotkeys for global, character and effect presets in a separate Settings window opened from the header. Support Press, Hold, Timed and Toggle. Hold and Toggle pause the running action by default with a per-hotkey option to discard it. Handle conflicts, key repeat, deletion and focus changes.
 - [x] **0.5.5** Add opt-in authenticated loopback control and local executable commands. Expose selection, temporary actions, cancellation, lists and status. Publish events for speech, preset changes, action completion, mute and connection loss. Keep overlay access read-only. Use per-client revocable credentials, explicit permission to mute or unmute active direct capture and no raw audio, arbitrary files or shell access. Do not accept preset creation or editing from general integrations.
-- [ ] **0.5.6** Add a settings action builder with test and copy controls, Streamer.bot instructions and generic examples. Verify another automation client. No focus stealing, cloud accounts or third-party credentials required.
+- [x] **0.5.6** Add a settings action builder with test and copy controls, Streamer.bot instructions and generic examples. Verify another automation client. No focus stealing, cloud accounts or third-party credentials required.
 - [ ] **0.5.7** Evaluate an opt-in bundled stdio MCP server with generated client configuration. Only MCP may request separate permission for external preset creation and editing. Validate changes and explain client privacy implications.
 - [ ] **0.5.8** Test automation, overlap, reconnection, authentication, revocation and performance. Document setup and tested clients. Keep every integration disabled by default.
 
@@ -124,6 +124,8 @@ The 30-minute rendering test used two 800 × 800 browser sources in portable OBS
 **Windows verification, 0.5.4.** With both QA windows minimised, simulated F23 input reached the native OS shortcut handler. The isolated overlay changed artwork for Press, Hold, Toggle and Timed. Verified restoration, discard, restart registration and an unavailable shortcut reserved by a second process. Rust tests cover duplicates, repeat suppression, pause and resume, preset renames and deletion. Physical keyboard layouts, macOS and Linux remain unverified.
 
 **Windows verification, 0.5.5.** With a disposable profile and capture stopped, verified two independent clients, one-time token display, selection, timed completion, cancellation, CLI status, stream revocation and disable/re-enable. Rust tests cover digest persistence, invalid requests and idempotent local mute control. Live audio and third-party automation remain unverified for this step.
+
+**Windows verification, 0.5.6.** The builder, copied executable arguments and Windows PowerShell HTTP automation queued the same effect with pause and replacement. Checked invalid durations, mute permissions, cancellation of a saved selection test, read-only status and reduced motion. Streamer.bot setup follows its Run a Program documentation. Testing a live Streamer.bot trigger remains open.
 
 ### 6. Package and document
 

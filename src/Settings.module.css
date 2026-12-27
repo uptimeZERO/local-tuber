@@ -228,3 +228,57 @@
 .clientList {
   margin-top: 20px;
 }
+
+.builder {
+  margin: 16px 0;
+}
+.builder .fields {
+  margin: 0 0 12px;
+}
+.builder .buttons {
+  margin-top: 4px;
+  justify-content: space-between;
+}
+.builder .buttons button {
+  flex: none;
+}
+.builder .check {
+  padding: 0 0 12px;
+}
+.output {
+  background: #101219;
+  color: var(--audio);
+  padding: 12px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 160px;
+  overflow: auto;
+  margin-bottom: 0;
+}
+.copyField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: end;
+  margin-top: 10px;
+}
+.copyField label {
+  font-weight: 600;
+}
+.copyField input {
+  font: 13px monospace;
+  display: block;
+  margin-top: 4px;
+  width: 100%;
+  height: 40px;
+}
+.copyField button {
+  height: 40px;
+}
+.copyField > div {
+  grid-column: 1/-1;
+}
+.copyField p {
+  color: var(--audio);
+}

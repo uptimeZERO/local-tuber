@@ -7,7 +7,7 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.5.5**
+**Windows x64 preview · 0.5.6**
 
 Meet **Pixel**, Local Tuber’s headset-wearing cat and mascot. Use Pixel’s artwork or bring your own. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
@@ -19,7 +19,7 @@ That felt like a lot to ask for something so simple. So I built Local Tuber. I w
 
 ## Get started
 
-1. Run `Local Tuber_0.5.5_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.5.6_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. Under the preview, choose **Replace** for each pose or keep the built-in cat. Select **Test speaking** to check the second pose.
 4. When you see **Server online**, select **Copy overlay URL**.
@@ -101,6 +101,19 @@ Each client can see preset names, selections, the queue and audio status. It can
 
 Keep tokens out of URLs, public scripts and streams. **Revoke** disconnects one client and invalidates its token. Turn integrations off to disconnect everyone and keep the tokens for later. Already accepted actions remain in the queue. Use **Stop all** on the Actions tab to clear them.
 
+### Connect Streamer.bot
+
+For example, you can make a channel point redemption switch to a surprised character for ten seconds.
+
+1. In Streamer.bot, add a [Run a Program](https://docs.streamer.bot/api/sub-actions/core/system/run-a-program) sub-action to the action that handles the redemption.
+2. In Local Tuber, open **Settings → Integrations** and create a client named **Streamer.bot**. In the sub-action’s **Environment Variables** table, add `LOCAL_TUBER_TOKEN` and paste the token as its value. Keep this value private when exporting or sharing actions.
+3. Enable integrations and open **Settings → Action builder**. Choose **Streamer.bot** as the test client, **Temporary preset** as the action and **Character** as the preset type. Choose your surprised character and enter **10** seconds. Leave **When busy** on **Queue** to play redemptions in order.
+4. Click **Test action** to try it on your live overlay. This runs inside Local Tuber with the chosen client’s permissions. It does not check the token you pasted into Streamer.bot.
+5. Under **Streamer.bot**, copy **Command** and **Arguments** into the corresponding fields of **Run a Program**. Leave the working directory at its default. Set **Wait for Exit** to 5 seconds if you want the JSON result in `%output1%`.
+6. Save the sub-action and test it from Streamer.bot with Local Tuber running. Watch the **Actions** tab for the countdown. If the built-in test works but Streamer.bot does nothing, check the executable path, token and **Enable integrations**.
+
+Commands refer to presets by ID. Renaming a preset keeps the command working. If you delete and recreate it, copy the new arguments. **Switch saved preset** changes the saved selection, while **Temporary preset** restores it when the action finishes.
+
 ### Use the executable
 
 With Local Tuber running, set `LOCAL_TUBER_TOKEN` in the calling process’s environment. Launch the installed executable with one of the following argument lists. Capture standard output for JSON results and check the exit code for errors. These commands work while the window is minimised.
@@ -111,15 +124,24 @@ With Local Tuber running, set `LOCAL_TUBER_TOKEN` in the calling process’s env
 --control select global <id>
 --control start character <id> 10
 --control start effect default 5
+--control start effect <id> 10 pause replace
 --control cancel <key>
 --control clear
 --control mute
 --control unmute
 ```
 
-Use IDs from `list` for global, character and effect presets. `select` saves the selection. `start` temporarily applies it for 1–3600 seconds and returns a queue key. Use `default` for the built-in effects. You can also pass a JSON request as a single argument after `--control`.
+Use IDs from `list` for global, character and effect presets. `select` saves the selection. `start` temporarily applies it for 1–3600 seconds and returns a queue key. After the duration, optionally add `queue`, `pause` or `interrupt`. For effects, append `replace` after the overlap option to replace all effects. Use `default` for the built-in effects. You can also pass a JSON request as a single argument after `--control`.
 
 ### Use HTTP
+
+Choose **HTTP** in the action builder to copy the POST URL and JSON body. In a PowerShell automation script, supply the token through the process environment and replace the status request below with your copied body. Use a dedicated token for each automation app.
+
+```powershell
+$headers = @{ Authorization = "Bearer $env:LOCAL_TUBER_TOKEN" }
+$body = '{"type":"status"}'
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17832/v1' -Headers $headers -ContentType 'application/json' -Body $body
+```
 
 Send a JSON object to `POST http://127.0.0.1:17832/v1` with `Authorization: Bearer <token>` and `Content-Type: application/json`. Use a local application or script. Browser-origin requests are rejected.
 

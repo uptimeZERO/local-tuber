@@ -49,6 +49,16 @@ type Edit =
   | { type: "set"; slot: keyof Art; url: string | null };
 type Candidate = { url: string; alpha: boolean | null };
 
+export function presetChoices(view: View, kind: Binding["target"]["kind"]) {
+  if (kind === "global") return view.globals;
+  if (kind === "character")
+    return view.presets.map((p) => ({
+      ...p,
+      name: p.name.toLowerCase() === "default" ? "Pixel (default)" : p.name,
+    }));
+  return [{ id: null, name: "Default" }, ...view.effects];
+}
+
 export function useLibrary() {
   const [view, setView] = useState<View>();
   const [error, report] = useState("");
