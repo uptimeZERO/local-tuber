@@ -279,6 +279,17 @@ select,
   width: 100%;
   min-width: 0;
 }
+@media (forced-colors: none) {
+  select {
+    --inset: 10px;
+    appearance: none;
+    padding-inline: var(--inset) calc(var(--inset) + 20px);
+    background-image: url("./caret.svg");
+    background-repeat: no-repeat;
+    background-position: right var(--inset) center;
+    text-overflow: ellipsis;
+  }
+}
 .address {
   margin-top: 10px;
   font: 14px monospace;

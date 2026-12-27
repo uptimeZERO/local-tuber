@@ -177,14 +177,16 @@
 .editor .add select {
   cursor: pointer;
   border: 1px dashed #b76b90;
-  background: #211923;
-  padding: 12px 12px 12px 38px;
+  --inset: 12px;
+  background-color: #211923;
+  padding-block: 12px;
+  padding-inline-start: 38px;
   color: var(--accent);
   font-weight: 650;
   border-radius: 11px;
 }
 .editor .add select:hover {
-  background: var(--secondary);
+  background-color: var(--secondary);
 }
 
 @media (prefers-reduced-motion: no-preference) {

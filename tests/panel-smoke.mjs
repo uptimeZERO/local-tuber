@@ -12,6 +12,16 @@ try {
   page.setDefaultTimeout(5000);
   const button = page.getByRole("button", { name: /Test speaking/ });
   await button.waitFor();
+  await page.locator("#splash").waitFor({ state: "detached" });
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).margin), "0px");
+  if (await page.evaluate(() => matchMedia("(forced-colors: none)").matches)) {
+    const caret = await page.locator("#character").evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [style.paddingLeft, style.backgroundPositionX, style.backgroundImage !== "none"];
+    });
+    assert.equal(caret[2], true);
+    assert.ok(caret[1].includes(caret[0]));
+  }
   const events = "http://127.0.0.1:" + (process.env.TUBER_OVERLAY_PORT || "17831") + "/events";
   const stream = await fetch(events, {
     signal: AbortSignal.timeout(8000),

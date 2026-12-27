@@ -13,12 +13,33 @@ import css from "./Panel.module.css";
 
 type Status = [string, string | null, Snapshot];
 const tabs = ["audio", "effects", "actions"] as const;
+function dismissSplash() {
+  const splash = document.getElementById("splash");
+  if (!splash || splash.classList.contains("ready")) return;
+  splash.classList.add("ready");
+  const finish = () => {
+    splash.remove();
+    document.getElementById("root")!.inert = false;
+  };
+  // Only wait for the splash fade. Its child waveform loops independently.
+  const fade = splash.getAnimations();
+  if (fade.length) void Promise.allSettled(fade.map((a) => a.finished)).then(finish);
+  else finish();
+}
 function Panel() {
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
   const audio = useAudio();
   const library = useLibrary();
   const actions = useActions();
+  useEffect(() => {
+    if (library.view || library.error || error) dismissSplash();
+  }, [library.view, library.error, error]);
+  useEffect(() => {
+    // Keep desktop recovery controls reachable if an initial request stalls.
+    const fallback = window.setTimeout(dismissSplash, 4000);
+    return () => window.clearTimeout(fallback);
+  }, []);
   const [testing, test] = useState(false);
   const [testActive, setTestActive] = useState(true);
   const [speaking, setSpeaking] = useState(false);

@@ -4,9 +4,89 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Local Tuber</title>
+    <style>
+      html {
+        background: #101219;
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+      }
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 18px;
+        background:
+          radial-gradient(ellipse 250px 190px at calc(50% - 80px) 46%, #00ffff13, transparent),
+          radial-gradient(ellipse 250px 190px at calc(50% + 80px) 46%, #ff00661c, transparent),
+          #101219;
+        color: #f4f6fa;
+        font:
+          700 32px/1.2 "Segoe UI",
+          system-ui,
+          sans-serif;
+        letter-spacing: -1px;
+      }
+      #splash div {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #splash img {
+        margin-inline: 8px;
+      }
+      #splash span {
+        width: 4px;
+        height: 14px;
+        background: #73eff5;
+        border-radius: 4px;
+      }
+      #splash img ~ span {
+        background: #ff78ab;
+      }
+      #splash span:nth-child(2n) {
+        height: 30px;
+        animation-delay: -240ms;
+      }
+      #splash span:nth-child(3),
+      #splash span:nth-child(9) {
+        height: 54px;
+        animation-delay: -480ms;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #splash span {
+          animation: pulse 650ms ease-in-out infinite alternate;
+        }
+        #splash.ready {
+          animation: dismiss 230ms 240ms ease-out forwards;
+        }
+        @keyframes pulse {
+          to {
+            transform: scaleY(0.35);
+          }
+        }
+        @keyframes dismiss {
+          to {
+            opacity: 0;
+          }
+        }
+      }
+    </style>
   </head>
-  <body style="margin: 0">
-    <div id="root"></div>
+  <body>
+    <div id="splash" role="status" aria-label="Starting Local Tuber">
+      <div aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+        <img src="/src/idle.svg?inline" alt="" width="152" height="152" />
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+      Local Tuber
+    </div>
+    <div id="root" inert></div>
     <script type="module" src="/src/panel.tsx"></script>
   </body>
 </html>

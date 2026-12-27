@@ -1,6 +1,6 @@
 {
   "productName": "Local Tuber",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "identifier": "app.localtuber.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -10,7 +10,14 @@
   },
   "app": {
     "windows": [
-      { "title": "Local Tuber", "width": 1100, "height": 780, "minWidth": 500, "minHeight": 520 }
+      {
+        "title": "Local Tuber",
+        "backgroundColor": "#101219",
+        "width": 1100,
+        "height": 780,
+        "minWidth": 500,
+        "minHeight": 520
+      }
     ],
     "security": {
       "assetProtocol": { "enable": true, "scope": [] },
