@@ -2,7 +2,6 @@
   font-size: 13px;
 }
 .presets,
-.groups,
 .options,
 .colours,
 .editor label {
@@ -23,22 +22,6 @@
   background: var(--secondary);
   color: #f9eff5;
   font-size: 12px;
-}
-.editor button[aria-pressed="true"] {
-  background: var(--accent);
-  color: #11151e;
-}
-.groups {
-  margin: 10px 0;
-  background: #10131b;
-  padding: 4px;
-  border-radius: 10px;
-  gap: 2px;
-}
-.groups button {
-  flex: 1;
-  background: transparent;
-  padding: 8px 4px;
 }
 .setting {
   padding: 5px 0;
@@ -212,14 +195,8 @@
     transition: border-color 180ms;
   }
   .drawer,
-  .add,
-  .state {
+  .add {
     animation: reveal 180ms var(--ease-out);
-  }
-  .groups button {
-    transition:
-      color 140ms,
-      background-color 170ms;
   }
 }
 @keyframes reveal {

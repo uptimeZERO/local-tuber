@@ -1,4 +1,4 @@
-import { navigate, Reveal, useConfirmation } from "./Interface";
+import { Carousel, Segments, navigate, Reveal, useConfirmation } from "./Interface";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import type { Library } from "./Library";
 import {
@@ -22,6 +22,7 @@ const groups: Record<Group, string> = {
   enter: "Idle → Active",
   exit: "Active → Idle",
 };
+const states = Object.keys(groups) as Group[];
 type Range = { label?: string; name: string; min?: number; max?: number; unit?: string };
 const transitions = {
   duration: { name: "Fade duration", max: 2000, unit: "ms" },
@@ -471,82 +472,82 @@ export function EffectsPanel({ library, signal }: { library: Library; signal: Si
       <Reveal show={!local.motion}>
         <p>Motion, fades and mic influence are paused. Base appearance settings still apply.</p>
       </Reveal>
-      <div className={css.groups}>
-        {(Object.keys(groups) as Group[]).map((g) => (
-          <button key={g} aria-pressed={g === group} onClick={() => navigate(() => set(g))}>
-            {groups[g]}
-          </button>
-        ))}
-      </div>
-      <div key={group} className={css.state}>
-        {Array.isArray(part) ? (
-          <EffectRack
-            rows={part}
-            change={(rows) => change({ [group]: rows })}
-            signal={local.motion ? signal : still}
-          />
-        ) : (
-          <>
-            <label className={css.fade}>
-              <input
-                type="checkbox"
-                checked={part.fade}
-                onChange={(e) => patch({ fade: e.target.checked })}
-              />
-              Crossfade artwork
-            </label>
-            {(Object.keys(transitions) as (keyof typeof transitions)[]).map((k) => (
-              <Reveal key={k} show={k !== "duration" || part.fade}>
-                <Strength
-                  range={transitions[k]}
-                  control={part[k]}
-                  change={(v) => patch({ [k]: v })}
-                  signal={local.motion ? signal : still}
+      <Segments
+        items={Object.values(groups)}
+        index={states.indexOf(group)}
+        select={(i) => navigate(() => set(states[i]), i - states.indexOf(group))}
+      />
+      <Carousel>
+        <div key={group}>
+          {Array.isArray(part) ? (
+            <EffectRack
+              rows={part}
+              change={(rows) => change({ [group]: rows })}
+              signal={local.motion ? signal : still}
+            />
+          ) : (
+            <>
+              <label className={css.fade}>
+                <input
+                  type="checkbox"
+                  checked={part.fade}
+                  onChange={(e) => patch({ fade: e.target.checked })}
                 />
-              </Reveal>
-            ))}
-            <p>
-              Use zero for an instant change.{" "}
-              {group === "enter"
-                ? "Mic influence uses the level when speech starts."
-                : "Mic influence uses the peak of the last speaking period."}
-            </p>
-          </>
-        )}
-      </div>
-      <details className={css.calibration}>
-        <summary>
-          Mic calibration · {local.quiet} to {local.loud} dB
-        </summary>
-        <p>
-          At 0%, only the base value applies. At 100%, the full influence is added, up to the
-          control’s maximum.
-        </p>
-        <div className={css.options}>
-          <label>
-            0%
-            <NumberBox
-              name="Quiet level"
-              value={local.quiet}
-              min={-120}
-              max={local.loud - 1}
-              change={(quiet) => change({ quiet })}
-            />
-            dB
-          </label>
-          <label>
-            100%
-            <NumberBox
-              name="Loud level"
-              value={local.loud}
-              min={local.quiet + 1}
-              max={0}
-              change={(loud) => change({ loud })}
-            />
-            dB
-          </label>
+                Crossfade artwork
+              </label>
+              {(Object.keys(transitions) as (keyof typeof transitions)[]).map((k) => (
+                <Reveal key={k} show={k !== "duration" || part.fade}>
+                  <Strength
+                    range={transitions[k]}
+                    control={part[k]}
+                    change={(v) => patch({ [k]: v })}
+                    signal={local.motion ? signal : still}
+                  />
+                </Reveal>
+              ))}
+              <p>
+                Use zero for an instant change.{" "}
+                {group === "enter"
+                  ? "Mic influence uses the level when speech starts."
+                  : "Mic influence uses the peak of the last speaking period."}
+              </p>
+            </>
+          )}
         </div>
-      </details>
+        <details className={css.calibration}>
+          <summary>
+            Mic calibration · {local.quiet} to {local.loud} dB
+          </summary>
+          <p>
+            At 0%, only the base value applies. At 100%, the full influence is added, up to the
+            control’s maximum.
+          </p>
+          <div className={css.options}>
+            <label>
+              0%
+              <NumberBox
+                name="Quiet level"
+                value={local.quiet}
+                min={-120}
+                max={local.loud - 1}
+                change={(quiet) => change({ quiet })}
+              />
+              dB
+            </label>
+            <label>
+              100%
+              <NumberBox
+                name="Loud level"
+                value={local.loud}
+                min={local.quiet + 1}
+                max={0}
+                change={(loud) => change({ loud })}
+              />
+              dB
+            </label>
+          </div>
+        </details>
+      </Carousel>
     </div>
   );
 }

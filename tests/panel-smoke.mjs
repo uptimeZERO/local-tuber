@@ -35,10 +35,19 @@ try {
     assert.equal(await tab(name).getAttribute("aria-selected"), "true");
     assert.ok(await tab(name).evaluate((el) => el === document.activeElement));
     assert.equal(await page.getByRole("tabpanel").count(), 1);
+    assert.equal(
+      await page.getByRole("tabpanel").evaluate((el) => getComputedStyle(el).borderTopWidth),
+      "0px",
+    );
   }
-  await page.getByRole("button", { name: "Active", exact: true }).click();
+  for (const name of ["Active → Idle", "Idle → Active", "Active", "Idle", "Active"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await page.getByRole("button", { name, exact: true, pressed: true }).waitFor();
+  }
   await tab("Audio").click();
+  await page.getByRole("tabpanel", { name: "Audio" }).waitFor();
   await tab("Effects").click();
+  await page.getByRole("tabpanel", { name: "Effects" }).waitFor();
   assert.equal(
     await page.getByRole("button", { name: "Active", exact: true }).getAttribute("aria-pressed"),
     "true",

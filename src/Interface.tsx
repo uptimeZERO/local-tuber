@@ -1,12 +1,97 @@
 import { flushSync } from "react-dom";
-import { startTransition, useId, useRef, useState, type ReactNode } from "react";
+import {
+  ViewTransition,
+  addTransitionType,
+  startTransition,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import css from "./Interface.module.css";
 
 // Limit view transitions to explicit navigation. Meter events and slider changes
 // must stay synchronous so the preview keeps responding to audio.
-export function navigate(update: () => void) {
+export function navigate(update: () => void, direction = 0) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) update();
-  else startTransition(update);
+  else
+    startTransition(() => {
+      if (direction) addTransitionType(direction > 0 ? "forward" : "backward");
+      update();
+    });
+}
+
+// Only snapshot the changing controls. The selection indicator stays live.
+export function Carousel({ children }: { children: ReactNode }) {
+  const content = useRef<HTMLDivElement>(null);
+  function clipToPanel() {
+    // View-transition snapshots sit above normal overflow clipping.
+    const frame = content.current;
+    const page = frame?.closest('[role="tabpanel"]');
+    if (!frame || !page) return;
+    const bottom = page.getBoundingClientRect().bottom;
+    const top = frame.getBoundingClientRect().top;
+    document.documentElement.style.setProperty(
+      "--slide-limit",
+      Math.max(0, bottom - top - 12) + "px",
+    );
+  }
+  return (
+    <ViewTransition
+      onUpdate={clipToPanel}
+      name="carousel"
+      default={{ default: "none", forward: "forward", backward: "backward" }}
+    >
+      <div ref={content} className={css.carousel}>
+        {children}
+      </div>
+    </ViewTransition>
+  );
+}
+
+export function Segments({
+  items,
+  index,
+  select,
+}: {
+  items: readonly string[];
+  index: number;
+  select: (index: number) => void;
+}) {
+  return (
+    <div
+      className={css.segments}
+      style={{ gridTemplateColumns: "repeat(" + items.length + ", minmax(0,1fr))" }}
+    >
+      <div
+        aria-hidden="true"
+        className={css.indicator}
+        style={{
+          clipPath:
+            "inset(0 " +
+            (100 - ((index + 1) * 100) / items.length) +
+            "% 0 " +
+            (index * 100) / items.length +
+            "% round 8px)",
+        }}
+      >
+        {items.map((label) => (
+          <span key={label}>{label}</span>
+        ))}
+      </div>
+      {items.map((label, i) => (
+        <button
+          key={label}
+          aria-pressed={i === index}
+          onClick={() => {
+            if (i !== index) select(i);
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function Reveal({ show, children }: { show: boolean; children: ReactNode }) {

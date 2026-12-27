@@ -235,7 +235,10 @@ function Panel() {
               </button>
             ))}
           </div>
-          <ViewTransition name="settings">
+          <ViewTransition
+            name="settings"
+            default={{ default: "auto", forward: "none", backward: "none" }}
+          >
             <div className={css.pages}>
               <div
                 role="tabpanel"
@@ -256,7 +259,6 @@ function Panel() {
                 <Activity mode={page === "audio" ? "visible" : "hidden"}>
                   {audio && library.view ? (
                     <AudioControls
-                      key={audio.settings.mode}
                       audio={audio}
                       limits={library.view.thresholds}
                       onThresholds={(value) => void library.edit({ type: "thresholds", value })}

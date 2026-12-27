@@ -1,4 +1,4 @@
-import { navigate, Reveal } from "./Interface";
+import { Carousel, Segments, navigate, Reveal } from "./Interface";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -42,7 +42,8 @@ export function useAudio() {
     const sub = listen<PanelState>("audio", (e) => {
       received = true;
       if (disposed) return;
-      if (mode && mode !== e.payload.settings.mode) navigate(() => set(e.payload));
+      if (mode && mode !== e.payload.settings.mode)
+        navigate(() => set(e.payload), e.payload.settings.mode === "direct" ? -1 : 1);
       else set(e.payload);
       mode = e.payload.settings.mode;
     });
@@ -185,131 +186,129 @@ export function AudioControls({ audio, limits, onThresholds }: Controls) {
   const running = audio.active || (!direct && s.enabled);
   return (
     <div>
-      <div className={css.tabs}>
-        {(["direct", "obs"] as const).map((mode) => (
-          <button
-            key={mode}
-            aria-pressed={s.mode === mode}
-            onClick={() => {
-              if (mode !== s.mode) {
-                setPassword(null);
-                void send({ type: "mode", mode });
-              }
-            }}
-          >
-            {mode === "obs" ? "OBS WebSocket" : "Microphone"}
-          </button>
-        ))}
-      </div>
-      <Reveal show={!direct && !running}>
-        <div className={css.connection}>
-          <label>
-            Port
-            <input
-              type="number"
-              min="1"
-              max="65535"
-              value={port}
-              onChange={(e) => setPort(e.target.value)}
-            />
-          </label>
-          <label>
-            OBS password
-            <input
-              type="password"
-              autoComplete="off"
-              value={password ?? ""}
-              placeholder={s.remember ? "Use saved password" : "If required"}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
-            />{" "}
-            Save in system keychain
-          </label>
+      <Segments
+        items={["Microphone", "OBS WebSocket"]}
+        index={direct ? 0 : 1}
+        select={(i) => {
+          setPassword(null);
+          void send({ type: "mode", mode: i === 0 ? "direct" : "obs" });
+        }}
+      />
+      <Carousel>
+        <div key={s.mode}>
+          <Reveal show={!direct && !running}>
+            <div className={css.connection}>
+              <label>
+                Port
+                <input
+                  type="number"
+                  min="1"
+                  max="65535"
+                  value={port}
+                  onChange={(e) => setPort(e.target.value)}
+                />
+              </label>
+              <label>
+                OBS password
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={password ?? ""}
+                  placeholder={s.remember ? "Use saved password" : "If required"}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                />{" "}
+                Save in system keychain
+              </label>
+            </div>
+          </Reveal>
+          <Reveal show={direct || audio.active}>
+            <div className={css.row}>
+              <select
+                aria-label={direct ? "Microphone" : "OBS input"}
+                value={selected}
+                onChange={(e) =>
+                  void send({ type: "select", input: audio.inputs[+e.target.value] })
+                }
+              >
+                <option value={-1} disabled>
+                  {(direct ? s.mic : s.obs) ? "Selected input unavailable" : "Choose an input"}
+                </option>
+                {audio.inputs.map((input, i) => (
+                  <option key={input.id || input.name} value={i}>
+                    {input.name}
+                  </option>
+                ))}
+              </select>
+              {direct && (
+                <button className={css.secondary} onClick={() => void send({ type: "refresh" })}>
+                  Refresh
+                </button>
+              )}
+            </div>
+          </Reveal>
+          <p role="status">{audio.status}</p>
+          <Reveal show={!!audio.warning}>
+            <p role="alert" className={css.error}>
+              {audio.warning}
+            </p>
+          </Reveal>
+          <div className={css.actions}>
+            {running ? (
+              <button onClick={() => void send({ type: "stop" })}>
+                {direct ? "Stop capture" : "Disconnect"}
+              </button>
+            ) : (
+              <button
+                disabled={direct ? selected < 0 : !validPort}
+                onClick={() => {
+                  void send({ type: "start", password, port: direct ? s.port : +port, remember });
+                  setPassword(null);
+                }}
+              >
+                {direct ? (s.enabled ? "Retry capture" : "Start capture") : "Connect"}
+              </button>
+            )}
+            {!direct && running && !audio.active && (
+              <button
+                className={css.secondary}
+                onClick={() =>
+                  void send({ type: "start", password: null, port: s.port, remember: s.remember })
+                }
+              >
+                Retry now
+              </button>
+            )}
+            {direct &&
+              (s.enabled && !audio.active ? (
+                <button className={css.secondary} onClick={() => void send({ type: "stop" })}>
+                  Stop capture
+                </button>
+              ) : (
+                <button
+                  className={css.secondary}
+                  aria-pressed={s.mute}
+                  onClick={() => void send({ type: "mute" })}
+                >
+                  {s.mute ? "Unmute" : "Mute"}
+                </button>
+              ))}
+          </div>
+          <p>
+            {direct
+              ? "Use a mic-only input. Muting in OBS won’t mute Local Tuber."
+              : "Enable WebSocket in OBS and select a mic-only source."}
+          </p>
         </div>
-      </Reveal>
-      <Reveal show={direct || audio.active}>
-        <div className={css.row}>
-          <select
-            aria-label={direct ? "Microphone" : "OBS input"}
-            value={selected}
-            onChange={(e) => void send({ type: "select", input: audio.inputs[+e.target.value] })}
-          >
-            <option value={-1} disabled>
-              {(direct ? s.mic : s.obs) ? "Selected input unavailable" : "Choose an input"}
-            </option>
-            {audio.inputs.map((input, i) => (
-              <option key={input.id || input.name} value={i}>
-                {input.name}
-              </option>
-            ))}
-          </select>
-          {direct && (
-            <button className={css.secondary} onClick={() => void send({ type: "refresh" })}>
-              Refresh
-            </button>
-          )}
-        </div>
-      </Reveal>
-      <p role="status">{audio.status}</p>
-      <Reveal show={!!audio.warning}>
-        <p role="alert" className={css.error}>
-          {audio.warning}
-        </p>
-      </Reveal>
-      <div className={css.actions}>
-        {running ? (
-          <button onClick={() => void send({ type: "stop" })}>
-            {direct ? "Stop capture" : "Disconnect"}
-          </button>
-        ) : (
-          <button
-            disabled={direct ? selected < 0 : !validPort}
-            onClick={() => {
-              void send({ type: "start", password, port: direct ? s.port : +port, remember });
-              setPassword(null);
-            }}
-          >
-            {direct ? (s.enabled ? "Retry capture" : "Start capture") : "Connect"}
-          </button>
-        )}
-        {!direct && running && !audio.active && (
-          <button
-            className={css.secondary}
-            onClick={() =>
-              void send({ type: "start", password: null, port: s.port, remember: s.remember })
-            }
-          >
-            Retry now
-          </button>
-        )}
-        {direct &&
-          (s.enabled && !audio.active ? (
-            <button className={css.secondary} onClick={() => void send({ type: "stop" })}>
-              Stop capture
-            </button>
-          ) : (
-            <button
-              className={css.secondary}
-              aria-pressed={s.mute}
-              onClick={() => void send({ type: "mute" })}
-            >
-              {s.mute ? "Unmute" : "Mute"}
-            </button>
-          ))}
-      </div>
-      <p>
-        {direct
-          ? "Use a mic-only input. Muting in OBS won’t mute Local Tuber."
-          : "Enable WebSocket in OBS and select a mic-only source."}
-      </p>
-      <hr />
-      <Detection audio={audio} limits={limits} onThresholds={onThresholds} />
+        <hr />
+        <Detection audio={audio} limits={limits} onThresholds={onThresholds} />
+      </Carousel>
     </div>
   );
 }

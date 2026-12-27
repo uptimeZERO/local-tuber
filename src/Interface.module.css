@@ -157,3 +157,111 @@ dialog:not([open]) {
     animation: none !important;
   }
 }
+.segments {
+  position: relative;
+  display: grid;
+  background: #10131b;
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 14px;
+  isolation: isolate;
+}
+.segments:has(button:nth-of-type(4)) {
+  margin: 10px 0 0;
+  border-radius: 10px;
+}
+.indicator {
+  position: absolute;
+  inset: 4px;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: inherit;
+  align-items: center;
+  text-align: center;
+  pointer-events: none;
+  background: var(--accent);
+  color: #11151e;
+  font-weight: 650;
+}
+.segments.segments button {
+  background: transparent;
+  color: var(--accent);
+  padding-inline: 2px;
+  min-width: 0;
+}
+.segments:has(button:nth-of-type(4)) .indicator {
+  font-size: 12px;
+}
+.segments:has(button:nth-of-type(4)) button {
+  color: #f9eff5;
+}
+.segments button:focus-visible {
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .indicator {
+    display: none;
+  }
+  .segments button[aria-pressed="true"] {
+    border-bottom: 3px solid Highlight;
+  }
+}
+.carousel {
+  display: flow-root;
+  overflow: clip;
+  overflow-clip-margin: 5px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .indicator {
+    transition: clip-path 255ms var(--ease-out);
+  }
+  .segments button {
+    transition: color 200ms;
+  }
+  ::view-transition-group(carousel) {
+    overflow: clip;
+    max-height: var(--slide-limit, 100vh);
+    animation-duration: 255ms;
+    animation-timing-function: var(--ease-out);
+  }
+  ::view-transition-image-pair(carousel) {
+    overflow: clip;
+  }
+  ::view-transition-old(carousel),
+  ::view-transition-new(carousel) {
+    height: 100%;
+    object-fit: none;
+    object-position: top left;
+    mix-blend-mode: normal;
+    animation: slide-out 255ms var(--ease-out) both;
+  }
+  ::view-transition-new(carousel) {
+    animation-name: slide-in;
+  }
+  :root:active-view-transition-type(backward)::view-transition-old(carousel) {
+    animation-name: slide-right;
+  }
+  :root:active-view-transition-type(backward)::view-transition-new(carousel) {
+    animation-name: slide-left;
+  }
+  @keyframes slide-out {
+    to {
+      transform: translateX(calc(-100% - 16px));
+    }
+  }
+  @keyframes slide-in {
+    from {
+      transform: translateX(calc(100% + 16px));
+    }
+  }
+  @keyframes slide-right {
+    to {
+      transform: translateX(calc(100% + 16px));
+    }
+  }
+  @keyframes slide-left {
+    from {
+      transform: translateX(calc(-100% - 16px));
+    }
+  }
+}
