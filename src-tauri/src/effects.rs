@@ -213,6 +213,46 @@ impl Default for Effects {
     }
 }
 impl Effects {
+    pub fn merge(&mut self, incoming: Self) {
+        for (base, extra) in [
+            (&mut self.idle, incoming.idle),
+            (&mut self.active, incoming.active),
+        ] {
+            for row in extra {
+                if let Some(old) = base
+                    .iter_mut()
+                    .find(|old| std::mem::discriminant(*old) == std::mem::discriminant(&row))
+                {
+                    *old = row;
+                } else {
+                    base.push(row);
+                }
+            }
+        }
+        // Transitions have no drawers. A blank preset contributes no transition.
+        for (base, extra) in [
+            (&mut self.enter, incoming.enter),
+            (&mut self.exit, incoming.exit),
+        ] {
+            if extra.fade {
+                base.fade = true;
+                base.duration = extra.duration;
+            }
+            for (control, new) in [
+                (&mut base.bounce, extra.bounce),
+                (&mut base.squash, extra.squash),
+                (&mut base.twist, extra.twist),
+            ] {
+                if new.base > 0 || new.driven() {
+                    *control = new;
+                    base.time = extra.time;
+                }
+            }
+        }
+    }
+    pub fn respect_motion(&mut self, base: &Self) {
+        self.motion &= base.motion;
+    }
     pub fn blank() -> Self {
         let mut blank = Self::default();
         blank.idle.clear();
@@ -255,6 +295,40 @@ pub struct Profile {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn merge_drawers_by_kind_and_keep_unrelated_settings() {
+        let mut base = Effects::default();
+        let amount = Control {
+            base: 30,
+            enabled: false,
+            influence: 0,
+        };
+        let cycle = Cycle {
+            amount,
+            speed: Control {
+                base: 100,
+                ..amount
+            },
+            phase: 75,
+        };
+        let glow = |colour: &str| Effect::Glow {
+            amount,
+            colour: colour.into(),
+            tint: "#112233".into(),
+            blend: amount,
+        };
+        base.active = vec![Effect::Breath(cycle.clone()), glow("#ffffff")];
+        base.quiet = -80;
+        let mut extra = Effects::blank();
+        extra.active = vec![glow("#ff0066"), Effect::Shake(cycle)];
+        extra.idle = vec![Effect::Brightness { amount }];
+        base.merge(extra);
+        assert!(base.valid() && base.enter.fade && base.quiet == -80);
+        assert!(matches!(base.idle.as_slice(),[Effect::Brightness{amount}] if amount.base==30));
+        assert!(
+            matches!(base.active.as_slice(),[Effect::Breath(_),Effect::Glow{colour,..},Effect::Shake(_)] if colour=="#ff0066")
+        );
+    }
     #[test]
     fn blank_is_neutral_and_rejects_duplicate_or_invalid_loops() {
         let mut settings = Effects::blank();

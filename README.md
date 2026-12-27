@@ -7,7 +7,7 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.4.6**
+**Windows x64 preview · 0.5.0**
 
 Meet **Pixel**, Local Tuber’s headset-wearing cat and mascot. Use Pixel’s artwork or bring your own. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
@@ -19,7 +19,7 @@ That felt like a lot to ask for something so simple. So I built Local Tuber. I w
 
 ## Get started
 
-1. Run `Local Tuber_0.4.6_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.5.0_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. Under the preview, choose **Replace** for each pose or keep the built-in cat. Select **Test speaking** to check the second pose.
 4. When you see **Server online**, select **Copy overlay URL**.
@@ -57,6 +57,24 @@ For example, duplicate your usual preset and call it “Quiet stream”. Keep th
 **Shared artwork.** Changes to a character appear in every preset using it. Choose **Duplicate** above the preview to make an independent copy, or **+ New** to start with the built-in cat.
 
 **Audio settings.** Start, Stop and Hold apply across the app, along with your input, OBS connection and overlay URL. When upgrading from 0.4.1 or earlier, each saved character keeps its previous pairing as a global preset. The last active character’s detection settings become the app-wide values.
+
+## Run a temporary action
+
+Open **Settings** (the gear in the header), choose a character, effect or global preset, set the duration in seconds and select **Run action**. The action appears in the preview and **on your live overlay**. You can close Settings or minimise Local Tuber. Click the countdown on the preview to reopen the queue.
+
+For a quick reaction, create a character called “Pixel surprised” with its own idle and speaking artwork. Run it for five seconds to change expressions while keeping your usual effects. Choose a global preset to switch both artwork and effects together.
+
+Temporary effects merge by default. For example, if you already use breathing and glow, running a preset with shake and glow keeps breathing, adds shake and uses the temporary glow settings. Idle and Active merge separately. Enabled fades and movement carry over from the temporary transitions. Your usual mic calibration stays in use. Select **Replace all effects** to use the entire temporary preset instead. Disabling motion on your usual preset takes priority.
+
+Choose what happens **When busy** for each new action.
+
+| Option         | Behaviour                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| Queue          | Wait for earlier actions to finish. This is the default.                                     |
+| Interrupt      | End the running action and start the new one immediately. Waiting actions keep their places. |
+| Pause & resume | Pause the running action, play the new one, then resume the remaining time.                  |
+
+Use **Skip** to advance, **Remove** to drop a waiting or paused action, or **Stop all** to return to your current selections. Changes you make to saved presets during an action still apply when it ends. Actions last 1–3,600 seconds, with up to 100 actions including the running one. The queue clears when you quit.
 
 ## Animate your avatar
 

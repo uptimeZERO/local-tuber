@@ -1,6 +1,7 @@
 import { navigate, Reveal } from "./Interface";
 import { AudioControls, MicrophoneIcon, useAudio } from "./Audio";
 import { EffectsPanel } from "./EffectsPanel";
+import { Settings, ActiveAction, useActions } from "./Actions";
 import { Signal } from "./motion";
 import { listen } from "@tauri-apps/api/event";
 import { Artwork, Presets, useLibrary } from "./Library";
@@ -16,6 +17,7 @@ function Panel() {
   const [error, setError] = useState<string | null>(null);
   const audio = useAudio();
   const library = useLibrary();
+  const actions = useActions();
   const [testing, test] = useState(false);
   const [testActive, setTestActive] = useState(true);
   const [speaking, setSpeaking] = useState(false);
@@ -87,6 +89,7 @@ function Panel() {
         <button disabled={!url || !!error} onClick={copyUrl}>
           {copy}
         </button>
+        <Settings actions={actions} library={library} />
       </header>
       <Reveal show={!!library.error}>
         <p className={css.error} role="alert">
@@ -100,10 +103,10 @@ function Panel() {
             {library.current && (
               <Avatar
                 revision={0}
-                art={library.current.art}
+                art={actions.state.art ?? library.current.art}
                 resolve={library.resolve}
                 signal={signal}
-                effects={library.profile?.settings}
+                effects={actions.state.effects ?? library.profile?.settings}
                 speaking={testing ? testActive : speaking}
               />
             )}
@@ -116,6 +119,7 @@ function Panel() {
                   ? "Speaking"
                   : "Idle"}
             </span>
+            {actions.state.items.length > 0 && <ActiveAction actions={actions} />}
             <button
               className={css.preview}
               aria-pressed={testing}

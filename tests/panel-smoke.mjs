@@ -118,6 +118,44 @@ try {
   await byName("Reset state").click();
   await page.locator("dialog[open]").getByRole("button", { name: "Cancel" }).click();
   await byName("Remove Breathing").waitFor();
+  // The temporary Default preset should preserve breathing in merge mode
+  // and remove it in replace mode. Inspect the actual public overlay feed.
+  async function liveEffects() {
+    const response = await fetch(events, { signal: AbortSignal.timeout(3000) });
+    const stream = response.body.getReader();
+    try {
+      const { value } = await stream.read();
+      return JSON.parse(new TextDecoder().decode(value).split("data:")[1]).effects;
+    } finally {
+      await stream.cancel();
+    }
+  }
+  const saved = await liveEffects();
+  assert.ok(saved.active.some((row) => row.kind === "breath"));
+  await byName("Settings").click();
+  const run = byName("Run action");
+  await label("Seconds").fill("30");
+  await run.click();
+  await byName("Stop").waitFor();
+  assert.ok((await liveEffects()).active.some((row) => row.kind === "breath"));
+  await label("Replace all effects").check();
+  await run.click();
+  await byName("Skip").waitFor();
+  await byName("Skip").click();
+  await byName("Stop").waitFor();
+  assert.deepEqual((await liveEffects()).active, []);
+  await page.getByRole("combobox", { name: "Preset type" }).selectOption("character");
+  await page.getByRole("combobox", { name: "When busy" }).selectOption("pause");
+  await label("Seconds").fill("1");
+  await run.click();
+  await page.getByText(/^Paused/).waitFor();
+  await byName("Stop").waitFor();
+  assert.deepEqual((await liveEffects()).active, []);
+  await byName("Stop all").click();
+  await page.getByText("No actions running or waiting.").waitFor();
+  await byName("Close settings").click();
+  assert.deepEqual(await liveEffects(), saved);
+  console.log("Timed actions, merging, replacement, pause, resume and restoration passed");
   await byName("Delete effect preset").click();
   const warning = page.locator("dialog[open]");
   assert.match(await warning.innerText(), /Delete effect preset/);

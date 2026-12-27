@@ -1,0 +1,460 @@
+use super::{Art, Book, Effects, Library, Result, Store};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::VecDeque,
+    time::{Duration, Instant},
+};
+use tauri::{Emitter, State};
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", content = "id", rename_all = "camelCase")]
+pub enum Target {
+    Character(String),
+    Global(String),
+    Effect(Option<String>),
+}
+
+impl Target {
+    fn name<'a>(&self, book: &'a Book) -> Option<&'a str> {
+        match self {
+            Self::Character(id) => book
+                .presets
+                .iter()
+                .find(|p| &p.id == id)
+                .map(|p| p.name.as_str()),
+            Self::Global(id) => book
+                .globals
+                .iter()
+                .find(|p| &p.id == id)
+                .map(|p| p.name.as_str()),
+            Self::Effect(Some(id)) => book
+                .effects
+                .iter()
+                .find(|p| &p.id == id)
+                .map(|p| p.name.as_str()),
+            Self::Effect(None) => Some("Default"),
+        }
+    }
+
+    pub(super) fn select(self, book: &mut Book) -> Result<()> {
+        self.name(book).ok_or("That preset no longer exists.")?;
+        match self {
+            Self::Character(id) => book.globals[book.active].character = id,
+            Self::Effect(id) => book.globals[book.active].effect = id,
+            Self::Global(id) => book.active = book.globals.iter().position(|p| p.id == id).unwrap(),
+        }
+        Ok(())
+    }
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Overlap {
+    #[default]
+    Queue,
+    Interrupt,
+    Pause,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
+pub enum Command {
+    Start {
+        target: Target,
+        seconds: u32,
+        #[serde(default)]
+        overlap: Overlap,
+        #[serde(default)]
+        replace: bool,
+    },
+    Cancel {
+        key: u64,
+    },
+    Clear,
+}
+
+struct Entry {
+    key: u64,
+    target: Target,
+    replace: bool,
+    remaining: Duration,
+    paused: bool,
+}
+
+#[derive(Default)]
+pub(super) struct Queue {
+    items: VecDeque<Entry>,
+    deadline: Option<Instant>,
+    serial: u64,
+}
+
+#[derive(Serialize)]
+struct Item {
+    key: u64,
+    kind: &'static str,
+    name: String,
+    paused: bool,
+    remaining: u64,
+}
+
+#[derive(Serialize)]
+pub struct ActionState {
+    items: Vec<Item>,
+    art: Option<Art>,
+    effects: Option<Effects>,
+}
+
+impl Queue {
+    fn current(&self) -> Option<u64> {
+        self.items.front().map(|a| a.key)
+    }
+
+    fn advance(&mut self, now: Instant) {
+        self.deadline = self.items.front_mut().map(|item| {
+            item.paused = false;
+            now + item.remaining
+        });
+    }
+
+    fn apply(&mut self, book: &Book, command: Command, now: Instant) -> Result<()> {
+        let previous = self.current();
+        match command {
+            Command::Start {
+                target,
+                seconds,
+                overlap,
+                replace,
+            } => {
+                target.name(book).ok_or("That preset no longer exists.")?;
+                if !(1..=3600).contains(&seconds) {
+                    return Err("Choose a duration between 1 and 3600 seconds.");
+                }
+                if self.items.len() >= 100 && !matches!(overlap, Overlap::Interrupt) {
+                    return Err("The queue is full. Remove an action first.");
+                }
+                self.serial += 1;
+                let item = Entry {
+                    key: self.serial,
+                    target,
+                    replace,
+                    remaining: Duration::from_secs(seconds.into()),
+                    paused: false,
+                };
+                match overlap {
+                    Overlap::Queue => self.items.push_back(item),
+                    Overlap::Interrupt => {
+                        self.items.pop_front();
+                        self.items.push_front(item);
+                    }
+                    Overlap::Pause => {
+                        if let (Some(current), Some(end)) = (self.items.front_mut(), self.deadline)
+                        {
+                            current.remaining = end.saturating_duration_since(now);
+                            current.paused = true;
+                        }
+                        self.items.push_front(item);
+                    }
+                }
+            }
+            Command::Cancel { key } => self.items.retain(|item| item.key != key),
+            Command::Clear => self.items.clear(),
+        }
+        if previous != self.current() {
+            self.advance(now)
+        }
+        Ok(())
+    }
+}
+
+impl Store {
+    fn rendered(&self) -> (Art, Effects) {
+        let mut art = self.book.current().art.clone();
+        let mut effects = self.book.settings();
+        if let Some(item) = self.queue.items.front() {
+            let incoming = match &item.target {
+                Target::Character(id) => {
+                    if let Some(p) = self.book.presets.iter().find(|p| &p.id == id) {
+                        art = p.art.clone()
+                    }
+                    return (art, effects);
+                }
+                Target::Global(id) => {
+                    let global = self.book.globals.iter().find(|g| &g.id == id).unwrap();
+                    art = self
+                        .book
+                        .presets
+                        .iter()
+                        .find(|p| p.id == global.character)
+                        .unwrap()
+                        .art
+                        .clone();
+                    &global.effect
+                }
+                Target::Effect(id) => id,
+            };
+            let mut extra = self
+                .book
+                .effects
+                .iter()
+                .find(|p| Some(&p.id) == incoming.as_ref())
+                .map(|p| p.settings.clone())
+                .unwrap_or_default();
+            if item.replace || matches!(item.target, Target::Global(_)) {
+                extra.respect_motion(&effects);
+                effects = extra;
+            } else {
+                effects.merge(extra);
+            }
+        }
+        (art, effects)
+    }
+
+    fn action_state(&self, now: Instant) -> ActionState {
+        let items = self
+            .queue
+            .items
+            .iter()
+            .enumerate()
+            .map(|(i, item)| {
+                let remaining = if i == 0 {
+                    self.queue.deadline.unwrap().saturating_duration_since(now)
+                } else {
+                    item.remaining
+                };
+                Item {
+                    key: item.key,
+                    name: item.target.name(&self.book).unwrap().into(),
+                    kind: match item.target {
+                        Target::Global(_) => "Global",
+                        Target::Character(_) => "Character",
+                        Target::Effect(_) => "Effect",
+                    },
+                    paused: item.paused,
+                    remaining: remaining.as_millis() as u64,
+                }
+            })
+            .collect();
+        let (art, effects) = self.queue.items.front().map(|_| self.rendered()).unzip();
+        ActionState {
+            items,
+            art,
+            effects,
+        }
+    }
+}
+
+impl Library {
+    fn publish(&self, state: &Store) {
+        let (art, effects) = state.rendered();
+        self.feed.send_modify(|s| {
+            s.art = art;
+            s.effects = effects;
+            s.drive = 0;
+            s.revision += 1;
+        });
+    }
+
+    pub(super) fn publish_edit(&self, state: &mut Store) {
+        if !state.queue.items.is_empty() {
+            let previous = state.queue.current();
+            state
+                .queue
+                .items
+                .retain(|item| item.target.name(&state.book).is_some());
+            if previous != state.queue.current() {
+                state.queue.advance(Instant::now())
+            }
+            self.changed.notify_one();
+        }
+        self.publish(state);
+    }
+
+    fn expire(&self, state: &mut Store, now: Instant) -> bool {
+        if state.queue.deadline.is_some_and(|end| end <= now) {
+            state.queue.items.pop_front();
+            state.queue.advance(now);
+            self.publish(state);
+            return true;
+        }
+        false
+    }
+
+    pub fn dispatch(&self, command: Command) -> Result<()> {
+        let mut guard = self.inner.lock().unwrap();
+        let state = &mut *guard;
+        let now = Instant::now();
+        if self.expire(state, now) {
+            self.changed.notify_one();
+        }
+        let previous = state.queue.current();
+        state.queue.apply(&state.book, command, now)?;
+        // Waiting actions must not reset a running animation or its mic level.
+        if previous != state.queue.current() {
+            self.publish(state)
+        }
+        self.changed.notify_one();
+        Ok(())
+    }
+
+    pub fn start_actions(&self, app: tauri::AppHandle) {
+        let lib = self.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                let (deadline, view) = {
+                    let mut state = lib.inner.lock().unwrap();
+                    let now = Instant::now();
+                    lib.expire(&mut state, now);
+                    (state.queue.deadline, state.action_state(now))
+                };
+                let _ = app.emit_to("main", "actions", &view);
+                if let Some(end) = deadline {
+                    tokio::select! {
+                        _=tokio::time::sleep_until(end.into())=>{},
+                        _=lib.changed.notified()=>{},
+                    }
+                } else {
+                    lib.changed.notified().await;
+                }
+            }
+        });
+    }
+}
+
+#[tauri::command]
+pub fn action_state(library: State<Library>) -> ActionState {
+    library.inner.lock().unwrap().action_state(Instant::now())
+}
+
+#[tauri::command]
+pub fn run_action(library: State<Library>, command: Command) -> Result<()> {
+    library.dispatch(command)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::library::{
+        tests::{change, open},
+        Edit, Slot,
+    };
+    fn start(target: Target, overlap: Overlap) -> Command {
+        Command::Start {
+            target,
+            seconds: 10,
+            overlap,
+            replace: false,
+        }
+    }
+    #[test]
+    fn queue_pauses_and_resumes_exact_remaining_time() {
+        let book = Book::new(Default::default());
+        let mut q = Queue::default();
+        let at = Instant::now();
+        let seconds = Duration::from_secs;
+        let trigger = |overlap| start(Target::Effect(None), overlap);
+        q.apply(&book, trigger(Overlap::Queue), at).unwrap();
+        q.apply(&book, trigger(Overlap::Queue), at + seconds(1))
+            .unwrap();
+        assert_eq!(q.deadline, Some(at + seconds(10)));
+        q.apply(&book, trigger(Overlap::Pause), at + seconds(3))
+            .unwrap();
+        assert!(q.items[1].paused);
+        assert_eq!(q.items[1].remaining, seconds(7));
+        q.apply(&book, trigger(Overlap::Interrupt), at + seconds(4))
+            .unwrap();
+        assert_eq!(q.current(), Some(4));
+        q.apply(&book, Command::Cancel { key: 4 }, at + seconds(5))
+            .unwrap();
+        assert_eq!(q.current(), Some(1));
+        assert_eq!(q.deadline, Some(at + seconds(12)));
+        q.apply(&book, Command::Cancel { key: 2 }, at + seconds(6))
+            .unwrap();
+        assert_eq!(q.deadline, Some(at + seconds(12)));
+        q.apply(&book, Command::Clear, at + seconds(7)).unwrap();
+        assert!(q.deadline.is_none() && q.items.is_empty());
+    }
+
+    #[test]
+    fn overrides_follow_edits_and_never_write_to_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = open(dir.path());
+        let base = lib.view().book.global().id.clone();
+        let other = change(&lib, Edit::CreateGlobal { name: "Sad".into() })
+            .unwrap()
+            .book;
+        let temporary = other.global().id.clone();
+        change(&lib, Edit::Create { name: "Sad".into() }).unwrap();
+        change(
+            &lib,
+            Edit::Set {
+                slot: Slot::Idle,
+                url: None,
+            },
+        )
+        .unwrap();
+        change(&lib, Edit::SwitchGlobal { id: base }).unwrap();
+        lib.flush(None).unwrap();
+        let saved = std::fs::read(dir.path().join("presets.json")).unwrap();
+        lib.dispatch(start(Target::Global(temporary), Overlap::Queue))
+            .unwrap();
+        assert!(lib.feed.borrow().art.idle.is_none());
+        lib.flush(None).unwrap();
+        assert_eq!(
+            std::fs::read(dir.path().join("presets.json")).unwrap(),
+            saved
+        );
+        assert_eq!(open(dir.path()).feed.borrow().art, Art::default());
+        change(
+            &lib,
+            Edit::Set {
+                slot: Slot::Speaking,
+                url: None,
+            },
+        )
+        .unwrap();
+        assert!(lib.feed.borrow().art.speaking.is_some());
+        let mut state = lib.inner.lock().unwrap();
+        let due = state.queue.deadline.unwrap();
+        lib.expire(&mut state, due);
+        assert!(lib.feed.borrow().art.speaking.is_none());
+        assert!(lib.feed.borrow().art.idle.is_some());
+    }
+
+    #[test]
+    fn deleted_targets_and_invalid_commands_cannot_block_queue() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = open(dir.path());
+        let book = change(
+            &lib,
+            Edit::Create {
+                name: "Custom".into(),
+            },
+        )
+        .unwrap()
+        .book;
+        let id = book.current().id.clone();
+        lib.dispatch(start(Target::Character(id.clone()), Overlap::Queue))
+            .unwrap();
+        lib.dispatch(start(Target::Character(id.clone()), Overlap::Queue))
+            .unwrap();
+        lib.dispatch(start(Target::Effect(None), Overlap::Queue))
+            .unwrap();
+        change(&lib, Edit::Delete).unwrap();
+        assert!(lib
+            .dispatch(start(Target::Character(id), Overlap::Interrupt))
+            .is_err());
+        for seconds in [0, 3601] {
+            assert!(lib
+                .dispatch(Command::Start {
+                    target: Target::Effect(None),
+                    seconds,
+                    overlap: Overlap::Interrupt,
+                    replace: true
+                })
+                .is_err());
+        }
+        let state = lib.inner.lock().unwrap();
+        assert_eq!(state.queue.current(), Some(3));
+        assert_eq!(state.queue.items.len(), 1);
+    }
+}

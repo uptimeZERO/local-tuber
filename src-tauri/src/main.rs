@@ -107,6 +107,7 @@ fn main() {
                     let _ = window.emit_to("main", "effect-frame", frame);
                 }
             });
+            library.start_actions(app.handle().clone());
             app.manage(library.clone());
             let state = AppState {
                 feed,
@@ -123,6 +124,8 @@ fn main() {
             library::pick_media,
             library::library_state,
             library::edit_preset,
+            library::actions::action_state,
+            library::actions::run_action,
             audio::audio_action,
             audio::audio_state
         ])

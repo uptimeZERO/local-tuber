@@ -6,7 +6,7 @@ use axum::{
 };
 use tokio::sync::watch;
 use tower::ServiceExt;
-fn open(root: &Path) -> Library {
+pub(super) fn open(root: &Path) -> Library {
     Library::open(
         root.into(),
         watch::channel(Snapshot::default()).0,
@@ -16,7 +16,7 @@ fn open(root: &Path) -> Library {
         },
     )
 }
-fn change(lib: &Library, edit: Edit) -> Result<View> {
+pub(super) fn change(lib: &Library, edit: Edit) -> Result<View> {
     let active = lib.view().book.current().id.clone();
     lib.edit(&active, &lib.view().book.global().id, edit)
         .map(|(view, _)| view)

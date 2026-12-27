@@ -1,0 +1,166 @@
+.gear,
+.dialog button:not(.start) {
+  background: var(--secondary);
+  color: #edf1f8;
+  padding: 8px 12px;
+}
+.gear,
+.dialog button.close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  flex-shrink: 0;
+}
+.gear:hover,
+.dialog h3,
+.detail,
+.live strong {
+  color: var(--audio);
+}
+.dialog button.close {
+  font-size: 24px;
+  line-height: 1;
+}
+.live {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  white-space: nowrap;
+  max-width: 92%;
+  background: #101219f5;
+  color: white;
+  border: 1px solid #386774;
+  border-radius: 24px;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+.live span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dialog {
+  margin: min(10vh, 80px) max(3vw, calc(50vw - 676px)) auto auto;
+  width: min(440px, 94vw);
+  max-height: 87dvh;
+  font-size: 14px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  box-shadow: 0 16px 60px #0007;
+}
+.dialog::backdrop {
+  background: #06081844;
+}
+.dialog h2,
+.dialog h3,
+.dialog p,
+.dialog ol {
+  margin: 0;
+}
+.dialog h3 {
+  font-size: 16px;
+}
+.dialog p {
+  color: #bdc6d7;
+  margin-top: 5px;
+  font-weight: 400;
+}
+.dialog p[role="alert"],
+.dialog button.stop {
+  color: #ffa6b2;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dialog form {
+  border-block: 1px solid #393f50;
+  margin: 16px 0;
+  padding: 16px 0;
+}
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+  margin: 16px 0 0;
+}
+.fields label {
+  font-weight: 600;
+  font-size: 13px;
+}
+.fields select,
+.fields input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 5px 0 0;
+  font-size: 14px;
+  font-weight: 400;
+  height: 40px;
+  padding: 6px 10px;
+}
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 14px;
+}
+.check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--audio);
+}
+.start {
+  margin-top: 16px;
+  width: 100%;
+}
+.dialog ol {
+  padding: 0;
+  max-height: 30vh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.dialog li {
+  padding: 10px 4px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #393f50;
+}
+.dialog li button {
+  flex-shrink: 0;
+}
+.detail {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.dialog li + li .detail {
+  color: #bdc6d7;
+}
+@media (max-width: 920px) {
+  .dialog {
+    margin: auto;
+    max-height: 94dvh;
+  }
+  .dialog::backdrop {
+    background: #06081899;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live,
+  .dialog li {
+    animation: appear 160ms ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+}

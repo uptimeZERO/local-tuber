@@ -419,7 +419,7 @@ input[aria-invalid="true"] {
   color: #c1c7d3;
   font-size: 12px;
 }
-@media (max-width: 810px) {
+@media (max-width: 910px) {
   header {
     flex-wrap: wrap;
     gap: 10px;

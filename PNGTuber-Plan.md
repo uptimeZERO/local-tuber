@@ -6,7 +6,7 @@ Build a desktop avatar for streams without a webcam. The streamer launches one i
 
 Target Windows, macOS and Linux. Use Tauri 2, React, TypeScript in strict mode, Vite, CSS Modules and Rust from the first commit. Use npm and Cargo for development. End users need no terminal, npm, separate server or cloud account. Direct microphone capture through Rust is the default. OBS Studio 28+ with WebSocket enabled is required only for the optional OBS audio mode.
 
-**Scope boundary.** Finish the core release before considering Streamer.bot. Defer external commands, redeem handlers, additional expressions, face tracking, auto-updates and cloud sync. Keep settings and preview fully usable without OBS.
+**Scope boundary.** Follow the core avatar and animation work with optional local integrations in milestone 5, then release in milestone 6. Keep settings and preview fully usable without OBS or integrations. Expressions are character presets with their own Idle and Speaking artwork. Leave redeem handling to automation tools. Defer face tracking, auto-updates and cloud sync.
 
 ## Instructions for Codex
 
@@ -105,7 +105,20 @@ Use a small async Rust HTTP server such as Axum on Tauri's async runtime. No Nod
 
 The 30-minute rendering test used two 800 × 800 browser sources in portable OBS with synthetic speech, a wide transparent VP9 WebM and the built-in speaking pose. Both clients were connected at all 61 samples. OBS and browser subprocesses used 386.6 CPU seconds over 1,803 seconds (0.21 cores on average). Their summed working sets averaged 658 MiB and peaked at 673 MiB, including shared pages. This measured the development renderer with simulated snapshots, before the final motion cancellation and event delivery changes. It excludes desktop capture and encoding.
 
-### 5. Package and document
+### 5. Integrations, automation and hotkeys
+
+- [x] **0.5.0** Share Rust preset selection and timed actions across the desktop preview and overlay. Resolve stable IDs against the live library. Keep temporary overrides and the action queue out of saved presets. Merge Idle and Active drawers by kind, overriding matches and adding missing effects. Offer Replace all effects. Queue by default with per-action interrupt and pause/resume options. Add a gear in the header for settings, manual triggers, active and waiting actions, and cancellation.
+- [ ] **0.5.1** Add opt-in global hotkeys for global, character and effect presets. Support press, hold, timed and toggle actions. Handle conflicts, key repeat, deletion and focus changes.
+- [ ] **0.5.2** Add opt-in authenticated loopback control and local executable commands. Expose selection, temporary actions, cancellation, lists and status. Publish events for speech, preset changes, action completion, mute and connection loss. Keep overlay access read-only. Use per-client revocable credentials, explicit permissions for audio control and no raw audio, arbitrary files or shell access. Do not accept preset creation or editing from general integrations.
+- [ ] **0.5.3** Add a settings action builder with test and copy controls, Streamer.bot instructions and generic examples. Verify another automation client. No focus stealing, cloud accounts or third-party credentials required.
+- [ ] **0.5.4** Evaluate an opt-in bundled stdio MCP server with generated client configuration. Only MCP may request separate permission for external preset creation and editing. Validate changes and explain client privacy implications.
+- [ ] **0.5.5** Test automation, overlap, reconnection, authentication, revocation and performance. Document setup and tested clients. Keep every integration disabled by default.
+
+**Pass when** actions work while minimised, the preview agrees with the overlay, temporary changes restore the latest saved selection, and integrations can be disabled without interrupting normal use.
+
+**Windows verification, 0.5.0.** The isolated desktop build exercised merge, replacement, skip, pause, timed resume and cancellation against the overlay feed. Two queued actions advanced while minimised with an unchanged preset file. Rust tests covered matching glow, added shake, preserved breathing, interruption, deleted targets and edits during an override. This stage exposes only desktop controls. Third-party integrations and other platforms remain unverified.
+
+### 6. Package and document
 
 - [ ] Produce native release artifacts with a Windows, macOS and Linux CI matrix. Start with a Windows NSIS installer, macOS app in a DMG, and Linux deb plus AppImage where supported. Document architectures, Linux dependencies, executable permissions and any signing or notarisation limitations. Keep build secrets outside source control.
 - [ ] Support launching from a normal desktop shortcut or app menu. Enforce a single instance and focus the existing window on a second launch. Minimise keeps streaming. Explicit Quit shuts down the server and active audio source. Warn before closing the last window while an overlay is connected. Avoid a mandatory system tray dependency.
@@ -136,10 +149,6 @@ Provide npm scripts for dev, build, lint, format, format:check, typecheck, test,
 ## Release definition
 
 Install → launch → select audio input → choose two assets → copy URL → add browser source → speak. Verify direct capture with OBS closed in another streaming app and verify OBS WebSocket separately. Restart Local Tuber and the streaming software. The same URL and settings must still work. Only direct capture needs microphone access from Local Tuber. Neither mode requires a terminal, webcam, hosted service or Streamer.bot. Report the package locations, tests run, known limitations and remaining platform checks.
-
-## Stretch goal only
-
-After v1 acceptance, consider a separately enabled, authenticated local control API for Streamer.bot expression overrides, effect timers and preset changes. Leave it out of v1. Reuse the central state owner when the time comes.
 
 ## Reference docs
 

@@ -318,13 +318,7 @@ impl Book {
             Edit::RenameGlobal { name } => {
                 self.globals[self.active].name = self.name(&name, true, true)?
             }
-            Edit::SwitchGlobal { id } => {
-                self.active = self
-                    .globals
-                    .iter()
-                    .position(|p| p.id == id)
-                    .ok_or("Unknown global preset.")?
-            }
+            Edit::SwitchGlobal { id } => actions::Target::Global(id).select(self)?,
             Edit::DeleteGlobal => {
                 if self.globals.len() == 1 {
                     return Err("Keep at least one global preset.");
@@ -350,15 +344,7 @@ impl Book {
                     self.add_effect(name, *settings)
                 }
             }
-            Edit::ChooseEffect { id } => {
-                if id
-                    .as_ref()
-                    .is_some_and(|id| !self.effects.iter().any(|p| p.id == *id))
-                {
-                    return Err("Unknown effect preset.");
-                }
-                self.globals[self.active].effect = id;
-            }
+            Edit::ChooseEffect { id } => actions::Target::Effect(id).select(self)?,
             Edit::CreateEffect { name } => {
                 self.add_effect(self.effect_name(&name, None)?, Effects::blank())
             }
@@ -393,12 +379,7 @@ impl Book {
                 self.presets.push(preset)
             }
             Edit::Rename { name } => self.presets[index].name = self.name(&name, true, false)?,
-            Edit::Switch { id } => {
-                if !self.presets.iter().any(|p| p.id == id) {
-                    return Err("Unknown character.");
-                }
-                self.globals[self.active].character = id;
-            }
+            Edit::Switch { id } => actions::Target::Character(id).select(self)?,
             Edit::Delete => {
                 if self.presets.len() == 1 {
                     return Err("Keep at least one preset.");
@@ -429,7 +410,9 @@ impl Book {
     }
 }
 
+pub mod actions;
 struct Store {
+    queue: actions::Queue,
     book: Book,
     pending: HashSet<String>,
     removed: HashSet<String>,
@@ -438,6 +421,7 @@ struct Store {
 }
 #[derive(Clone)]
 pub struct Library {
+    changed: Arc<tokio::sync::Notify>,
     inner: Arc<Mutex<Store>>,
     root: PathBuf,
     feed: Feed,
@@ -470,7 +454,9 @@ impl Library {
         Self {
             root,
             feed,
+            changed: Arc::default(),
             inner: Arc::new(Mutex::new(Store {
+                queue: actions::Queue::default(),
                 book,
                 pending: HashSet::new(),
                 removed: HashSet::new(),
@@ -549,7 +535,6 @@ impl Library {
         }
         let old = state.book.current().art.clone();
         state.book.apply(edit)?;
-        let current = state.book.current().art.clone();
         for src in old.sources() {
             if filename(src).is_some() && !state.book.registered().any(|s| s == src) {
                 state.removed.insert(src.clone());
@@ -557,12 +542,7 @@ impl Library {
         }
         state.dirty = true;
         state.generation += 1;
-        self.feed.send_modify(|s| {
-            s.art = current;
-            s.effects = state.book.settings();
-            s.drive = 0;
-            s.revision += 1
-        });
+        self.publish_edit(&mut state);
         Ok((
             View {
                 book: state.book.clone(),
