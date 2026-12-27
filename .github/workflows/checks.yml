@@ -70,6 +70,7 @@ jobs:
             node tests/panel-smoke.mjs
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             $env:TUBER_TEST_EXE = $app.Path
+            $env:TUBER_TEST_POWERSHELL = Join-Path $PSHOME 'pwsh.exe'
             node tests/control-smoke.mjs
           } finally {
             if (!$app.HasExited) {

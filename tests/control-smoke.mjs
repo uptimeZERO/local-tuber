@@ -122,13 +122,23 @@ try {
   const env = { ...process.env, LOCAL_TUBER_TOKEN: first };
   const issued = execFileSync(exe, args.split(" "), { env, timeout: 8000, encoding: "utf8" });
   await checkQueue(JSON.parse(issued).key);
+  // Use the runner's PowerShell 7 for the same loopback connection as the
+  // readiness checks. Keep Windows PowerShell support for local test runs.
+  const shell = process.env.TUBER_TEST_POWERSHELL || "powershell.exe";
   const script = `$ErrorActionPreference='Stop'
+    $ProgressPreference='SilentlyContinue'
+    [Console]::Error.WriteLine("PowerShell $($PSVersionTable.PSVersion) started")
+    $options=@{TimeoutSec=10; MaximumRedirection=0}
+    if ($PSVersionTable.PSVersion.Major -ge 7) { $options.NoProxy=$true }
+    else { $options.UseBasicParsing=$true }
     $headers=@{Authorization="Bearer $env:LOCAL_TUBER_TOKEN"}
-    $response=Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:17832/v1' -Headers $headers -ContentType 'application/json' -Body $env:TUBER_BODY
+    [Console]::Error.WriteLine("Submitting PowerShell action to Local Tuber")
+    $response=Invoke-RestMethod @options -Method Post -Uri 'http://127.0.0.1:17832/v1' -Headers $headers -ContentType 'application/json' -Body $env:TUBER_BODY
     $response.key`;
-  const ps = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+  const ps = execFileSync(shell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], {
     env: { ...env, TUBER_BODY: body },
-    timeout: 15000,
+    stdio: ["ignore", "pipe", "inherit"],
+    timeout: 45000,
     encoding: "utf8",
     windowsHide: true,
   });
