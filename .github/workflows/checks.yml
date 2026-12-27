@@ -27,10 +27,19 @@ jobs:
       - run: cargo test --locked
         working-directory: src-tauri
       - run: npm run tauri:build
+      - name: Build unbundled smoke test executable
+        shell: pwsh
+        run: |
+          # Elevated WebView2 ignores environment overrides. Pass the flags through
+          # Tauri only after packaging so the installer never enables debugging.
+          # https://github.com/MicrosoftEdge/WebView2Feedback/issues/5645
+          $windows = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).app.windows
+          $windows[0] | Add-Member -NotePropertyName additionalBrowserArgs -NotePropertyValue '--remote-debugging-port=19238 --remote-debugging-address=127.0.0.1'
+          $config = Join-Path $env:RUNNER_TEMP 'smoke.json'
+          @{ app = @{ windows = $windows } } | ConvertTo-Json -Depth 32 | Set-Content $config -Encoding utf8NoBOM
+          npm run tauri:build -- --no-bundle --config "$config"
       - name: Smoke test packaged assets
         shell: pwsh
-        env:
-          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=19238 --remote-debugging-address=127.0.0.1
         run: |
           $app = Start-Process -FilePath src-tauri/target/release/local-tuber.exe -PassThru -WindowStyle Hidden
           try {
