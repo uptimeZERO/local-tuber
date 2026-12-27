@@ -426,6 +426,7 @@ struct Store {
 }
 #[derive(Clone)]
 pub struct Library {
+    pub events: tokio::sync::broadcast::Sender<serde_json::Value>,
     changed: Arc<tokio::sync::Notify>,
     inner: Arc<Mutex<Store>>,
     root: PathBuf,
@@ -460,6 +461,7 @@ impl Library {
         Self {
             root,
             feed,
+            events: tokio::sync::broadcast::channel(128).0,
             changed: Arc::default(),
             inner: Arc::new(Mutex::new(Store {
                 queue: actions::Queue::default(),

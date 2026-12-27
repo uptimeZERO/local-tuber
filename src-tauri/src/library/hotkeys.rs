@@ -113,16 +113,7 @@ type Keys = Mutex<Registry>;
 impl Library {
     fn activate(&self, binding: Binding, pressed: bool) -> super::Result<Option<View>> {
         match binding.mode {
-            Mode::Press => {
-                {
-                    let mut state = self.inner.lock().unwrap();
-                    binding.target.select(&mut state.book)?;
-                    state.generation += 1;
-                    state.dirty = true;
-                    self.publish_edit(&mut state);
-                }
-                return Ok(Some(self.view()));
-            }
+            Mode::Press => return self.select_target(binding.target).map(Some),
             Mode::Timed => self.dispatch(Command::Start {
                 target: binding.target,
                 seconds: binding.seconds,
@@ -295,7 +286,7 @@ pub async fn open_settings(app: AppHandle) -> Result<(), String> {
         let _ = window.unminimize();
         return window.set_focus().map_err(|e| e.to_string());
     }
-    WebviewWindowBuilder::new(
+    let builder = WebviewWindowBuilder::new(
         &app,
         "settings",
         WebviewUrl::App("index.html#settings".into()),
@@ -304,10 +295,20 @@ pub async fn open_settings(app: AppHandle) -> Result<(), String> {
     .inner_size(660., 670.)
     .min_inner_size(500., 460.)
     .background_color(tauri::window::Color(16, 18, 25, 255))
-    .center()
-    .build()
-    .map(|_| ())
-    .map_err(|e| e.to_string())
+    .center();
+    // Both windows share a WebView2 profile and must use identical browser arguments.
+    #[cfg(windows)]
+    let builder = match app
+        .config()
+        .app
+        .windows
+        .first()
+        .and_then(|main| main.additional_browser_args.as_deref())
+    {
+        Some(args) => builder.additional_browser_args(args),
+        None => builder,
+    };
+    builder.build().map(|_| ()).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

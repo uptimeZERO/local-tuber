@@ -1,5 +1,6 @@
 use super::{Art, Book, Effects, Library, Result, Store};
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use std::{
     collections::VecDeque,
     time::{Duration, Instant},
@@ -290,7 +291,52 @@ impl Store {
     }
 }
 
+fn selection(book: &Book) -> Value {
+    let g = book.global();
+    json!({"global":g.id,"character":g.character,"effect":g.effect})
+}
 impl Library {
+    pub(super) fn select_target(&self, target: Target) -> Result<super::View> {
+        {
+            let mut state = self.inner.lock().unwrap();
+            target.select(&mut state.book)?;
+            state.generation += 1;
+            state.dirty = true;
+            self.publish_edit(&mut state);
+        }
+        Ok(self.view())
+    }
+    pub fn select(&self, app: &tauri::AppHandle, target: Target) -> Result<()> {
+        let view = self.select_target(target)?;
+        self.save_later(app.clone(), view.generation);
+        let _ = app.emit_to("main", "library-changed", &view);
+        Ok(())
+    }
+    pub fn catalog(&self) -> Value {
+        let state = self.inner.lock().unwrap();
+        let b = &state.book;
+        let mut effects = vec![json!({"id":null,"name":"Default"})];
+        effects.extend(b.effects.iter().map(|p| json!({"id":p.id,"name":p.name})));
+        let globals: Vec<_> = b
+            .globals
+            .iter()
+            .map(|p| json!({"id":p.id,"name":p.name}))
+            .collect();
+        let characters: Vec<_> = b
+            .presets
+            .iter()
+            .map(|p| json!({"id":p.id,"name":p.name}))
+            .collect();
+        json!({"global":globals,"character":characters,"effect":effects})
+    }
+    pub fn control_status(&self) -> Value {
+        let state = self.inner.lock().unwrap();
+        let queue:Vec<_>=state.queue.items.iter().map(|item|json!({
+            "key":item.key, "target":item.target, "paused":item.paused, "replace":item.replace
+        })).collect();
+        json!({"selection":selection(&state.book),"queue":queue})
+    }
+
     fn publish(&self, state: &Store) {
         let (art, effects) = state.rendered();
         self.feed.send_modify(|s| {
@@ -314,11 +360,18 @@ impl Library {
             self.changed.notify_one();
         }
         self.publish(state);
+        if self.events.receiver_count() > 0 {
+            let _ = self
+                .events
+                .send(json!({"type":"presets","selection":selection(&state.book)}));
+        }
     }
 
     fn expire(&self, state: &mut Store, now: Instant) -> bool {
         if state.queue.deadline.is_some_and(|end| end <= now) {
-            state.queue.items.pop_front();
+            if let Some(item) = state.queue.items.pop_front() {
+                let _ = self.events.send(json!({"type":"completed","key":item.key}));
+            }
             state.queue.advance(now);
             self.publish(state);
             return true;
@@ -327,6 +380,10 @@ impl Library {
     }
 
     pub fn dispatch(&self, command: Command) -> Result<()> {
+        self.run(command).map(drop)
+    }
+    pub fn run(&self, command: Command) -> Result<Option<u64>> {
+        let start = matches!(command, Command::Start { .. });
         let mut guard = self.inner.lock().unwrap();
         let state = &mut *guard;
         let now = Instant::now();
@@ -340,7 +397,11 @@ impl Library {
             self.publish(state)
         }
         self.changed.notify_one();
-        Ok(())
+        let key = start.then_some(state.queue.serial);
+        let _ = self
+            .events
+            .send(json!({"type":"queue","current":state.queue.current()}));
+        Ok(key)
     }
 
     pub fn start_actions(&self, app: tauri::AppHandle) {

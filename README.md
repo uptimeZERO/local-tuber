@@ -7,7 +7,7 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.5.4**
+**Windows x64 preview · 0.5.5**
 
 Meet **Pixel**, Local Tuber’s headset-wearing cat and mascot. Use Pixel’s artwork or bring your own. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
@@ -19,7 +19,7 @@ That felt like a lot to ask for something so simple. So I built Local Tuber. I w
 
 ## Get started
 
-1. Run `Local Tuber_0.5.4_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.5.5_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. Under the preview, choose **Replace** for each pose or keep the built-in cat. Select **Test speaking** to check the second pose.
 4. When you see **Server online**, select **Copy overlay URL**.
@@ -92,6 +92,62 @@ Hold and Toggle pause the current action and resume its remaining time afterward
 Shortcuts keep working when you close Settings or minimise Local Tuber. Choose combinations you do not use in games or other apps. If a combination is unavailable, change it or release it in the other app. If registration fails at startup, open Settings to see the warning and turn hotkeys off and back on after resolving the conflict.
 
 Renaming a preset keeps its shortcuts. Deleting it removes them after confirmation. Turning hotkeys off keeps the bindings and releases any held or toggled overrides. Windows is the tested platform. macOS and Linux desktop support still need verification.
+
+## Connect a local automation app
+
+Open **Settings → Integrations**. Give each app a name, click **Create token** and copy the token into the app’s private configuration. Local Tuber shows it once and saves only its hash. Turn on **Enable integrations** when you’re ready. This starts a separate control service on `127.0.0.1:17832`. The browser overlay stays read-only.
+
+Each client can see preset names, selections, the queue and audio status. It can select existing presets, run temporary actions and cancel actions from any source. **Allow muting and unmuting** also lets that client mute or unmute active direct capture inside Local Tuber. Clients cannot start capture, change mixer settings, access raw audio or edit presets.
+
+Keep tokens out of URLs, public scripts and streams. **Revoke** disconnects one client and invalidates its token. Turn integrations off to disconnect everyone and keep the tokens for later. Already accepted actions remain in the queue. Use **Stop all** on the Actions tab to clear them.
+
+### Use the executable
+
+With Local Tuber running, set `LOCAL_TUBER_TOKEN` in the calling process’s environment. Launch the installed executable with one of the following argument lists. Capture standard output for JSON results and check the exit code for errors. These commands work while the window is minimised.
+
+```text
+--control list
+--control status
+--control select global <id>
+--control start character <id> 10
+--control start effect default 5
+--control cancel <key>
+--control clear
+--control mute
+--control unmute
+```
+
+Use IDs from `list` for global, character and effect presets. `select` saves the selection. `start` temporarily applies it for 1–3600 seconds and returns a queue key. Use `default` for the built-in effects. You can also pass a JSON request as a single argument after `--control`.
+
+### Use HTTP
+
+Send a JSON object to `POST http://127.0.0.1:17832/v1` with `Authorization: Bearer <token>` and `Content-Type: application/json`. Use a local application or script. Browser-origin requests are rejected.
+
+```json
+{
+  "type": "action",
+  "command": {
+    "type": "start",
+    "target": { "kind": "effect", "id": null },
+    "seconds": 10,
+    "overlap": "queue",
+    "replace": false
+  }
+}
+```
+
+Set `overlap` to `queue` (default), `pause` or `interrupt`. Temporary effects merge by default. Set `replace` to `true` to replace all effects. Use `null` for the built-in effect ID.
+
+| Operation                             | Request                                                           |
+| ------------------------------------- | ----------------------------------------------------------------- |
+| List presets                          | `{"type":"list"}`                                                 |
+| Read selection, queue and audio state | `{"type":"status"}`                                               |
+| Select a character                    | `{"type":"select","target":{"kind":"character","id":"<id>"}}`     |
+| Cancel an action                      | `{"type":"action","command":{"type":"cancel","key":1}}`           |
+| Stop all actions                      | `{"type":"action","command":{"type":"clear"}}`                    |
+| Mute or unmute                        | `{"type":"mute","muted":true}` or `{"type":"mute","muted":false}` |
+
+For live updates, open `GET /v1/events` with the same authorization header. Each server-sent event contains JSON. The `speech`, `mute` and `connection` events carry a boolean `value` for speaking, muted and input active respectively. `presets` includes the saved selection, `queue` includes the current key and `completed` identifies a timed action that finished. Read status after connecting or reconnecting. Events are not replayed.
 
 ## Animate your avatar
 

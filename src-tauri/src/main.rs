@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod audio;
+mod control;
 mod detector;
 mod effects;
 mod library;
@@ -82,6 +83,9 @@ fn status(
 }
 
 fn main() {
+    if std::env::args_os().nth(1).is_some_and(|a| a == "--control") {
+        control::cli();
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(w) = app.get_webview_window("main") {
@@ -117,6 +121,7 @@ fn main() {
             };
             state.start(None);
             audio::launch(app, state.feed.clone(), state.library.thresholds())?;
+            control::setup(app, root);
             app.manage(state);
             Ok(())
         })
@@ -128,6 +133,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            control::integrations,
             status,
             library::pick_media,
             library::library_state,

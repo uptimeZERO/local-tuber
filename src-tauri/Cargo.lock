@@ -2203,7 +2203,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "local-tuber"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2214,6 +2214,7 @@ dependencies = [
  "keyring",
  "matroska-demuxer",
  "mime_guess",
+ "reqwest",
  "rfd",
  "serde",
  "serde_json",

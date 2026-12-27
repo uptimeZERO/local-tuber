@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, ViewTransition } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { navigate, Reveal, useConfirmation } from "./Interface";
+import { Integrations } from "./Integrations";
+import { Segments, navigate, Reveal, useConfirmation } from "./Interface";
 import { useLibrary, type Binding, type View } from "./Library";
 import css from "./Settings.module.css";
 
@@ -66,6 +67,22 @@ function choices(view: View, kind: Binding["target"]["kind"]) {
 }
 
 export function Settings() {
+  const [page, setPage] = useState(0);
+  return (
+    <main className={css.settings}>
+      <Segments
+        items={["Hotkeys", "Integrations"]}
+        index={page}
+        select={(index) => navigate(() => setPage(index))}
+      />
+      <ViewTransition name="preferences">
+        <section>{page === 0 ? <Hotkeys /> : <Integrations />}</section>
+      </ViewTransition>
+    </main>
+  );
+}
+
+function Hotkeys() {
   const { view, error, report, accept } = useLibrary();
   const [busy, setBusy] = useState(false);
   const [editing, edit] = useState<{ original?: string; value: Binding }>();
@@ -119,7 +136,7 @@ export function Settings() {
   const missing = draft && !options.some((p) => p.id === draft.target.id);
   const gone = editing?.original && !bindings.some((b) => b.shortcut === editing.original);
   return (
-    <main className={css.settings}>
+    <>
       <div className={css.heading}>
         <h1>Global hotkeys</h1>
         <label className={css.enable}>
@@ -394,6 +411,6 @@ export function Settings() {
         </p>
       </Reveal>
       {confirm.dialog}
-    </main>
+    </>
   );
 }

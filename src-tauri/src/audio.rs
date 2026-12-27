@@ -102,6 +102,8 @@ pub enum Action {
     Stop,
     Mute,
     #[serde(skip)]
+    SetMute(bool),
+    #[serde(skip)]
     Thresholds {
         value: Thresholds,
     },
@@ -111,6 +113,20 @@ pub struct Audio {
     panel: Mutex<Panel>,
 }
 impl Audio {
+    pub fn status(&self) -> serde_json::Value {
+        let p = self.panel.lock().unwrap();
+        serde_json::json!({"active":p.active,"muted":p.muted,"speaking":p.speaking})
+    }
+    pub fn set_mute(&self, value: bool) -> Result<(), &'static str> {
+        let p = self.panel.lock().unwrap();
+        if p.settings.mode != Mode::Direct || !p.active {
+            return Err("Start microphone capture in Local Tuber first.");
+        }
+        self.tx
+            .send(Action::SetMute(value))
+            .map_err(|_| "Audio unavailable.")
+    }
+
     pub fn set_thresholds(&self, value: Thresholds) {
         let _ = self.tx.send(Action::Thresholds { value });
     }
@@ -314,6 +330,12 @@ impl Worker {
                 self.close();
                 self.panel.settings.enabled = false
             }
+            Action::SetMute(value) => {
+                if self.panel.active && self.panel.settings.mute != value {
+                    self.action(Action::Mute)
+                }
+                return;
+            }
             Action::Mute => {
                 if self.panel.settings.mode != Mode::Direct {
                     return;
@@ -457,6 +479,7 @@ pub fn launch(app: &tauri::App, feed: Feed, thresholds: Thresholds) -> tauri::Re
             w.start()
         }
         let state = handle.state::<Audio>();
+        let events = &handle.state::<crate::library::Library>().events;
         let mut meter_at = Instant::now();
         let mut drive_at = Instant::now();
         let mut drive_peak = FLOOR;
@@ -465,6 +488,17 @@ pub fn launch(app: &tauri::App, feed: Feed, thresholds: Thresholds) -> tauri::Re
             let mut panel = state.panel.lock().unwrap();
             let onset = w.panel.speaking && !panel.speaking;
             if *panel != w.panel {
+                if events.receiver_count() > 0 {
+                    for (kind, previous, value) in [
+                        ("speech", panel.speaking, w.panel.speaking),
+                        ("mute", panel.muted, w.panel.muted),
+                        ("connection", panel.active, w.panel.active),
+                    ] {
+                        if previous != value {
+                            let _ = events.send(serde_json::json!({"type":kind,"value":value}));
+                        }
+                    }
+                }
                 panel.clone_from(&w.panel);
                 let _ = handle.emit_to("main", "audio", &w.panel);
             }

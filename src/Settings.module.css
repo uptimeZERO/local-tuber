@@ -62,7 +62,7 @@
   justify-content: space-between;
   min-height: 40px;
 }
-.settings > div > .heading {
+.settings section > div > .heading {
   margin: 20px 0 12px;
   border-top: 1px solid #343846;
   padding-top: 16px;
@@ -188,4 +188,43 @@
   .combo {
     gap: 5px;
   }
+}
+
+.settings section {
+  line-height: 1.45;
+}
+.settings section h1 {
+  margin: 0;
+}
+.clientName,
+.token input {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  height: 40px;
+}
+.token {
+  color: inherit;
+  background: #1b1e29;
+  border: 1px solid #454b60;
+  border-radius: 16px;
+  padding: 20px;
+  width: min(460px, 90vw);
+}
+.token::backdrop {
+  background: #050710ab;
+}
+.token input {
+  font-family: monospace;
+}
+.token label {
+  display: block;
+  margin-top: 16px;
+}
+.token .buttons button:first-child {
+  background: var(--secondary);
+  color: #fff;
+}
+.clientList {
+  margin-top: 20px;
 }

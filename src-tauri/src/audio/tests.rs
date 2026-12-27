@@ -202,3 +202,19 @@ fn meters_watchdog_and_reconnect() {
     tx.send(()).unwrap();
     server.join().unwrap();
 }
+
+#[test]
+fn remote_mute_is_idempotent_and_cannot_start_audio_or_change_obs() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut w = worker(dir.path());
+    w.action(Action::SetMute(true));
+    assert!(!w.panel.active && !w.panel.settings.mute);
+    w.panel.active = true;
+    for value in [true, true, false, false] {
+        w.action(Action::SetMute(value));
+        assert_eq!(w.panel.muted, value);
+    }
+    w.panel.settings.mode = Mode::Obs;
+    w.action(Action::SetMute(true));
+    assert!(!w.panel.muted && !w.panel.settings.mute);
+}

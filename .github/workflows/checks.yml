@@ -68,6 +68,9 @@ jobs:
             node tests/smoke.mjs
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             node tests/panel-smoke.mjs
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $env:TUBER_TEST_EXE = $app.Path
+            node tests/control-smoke.mjs
           } finally {
             if (!$app.HasExited) {
               $app.CloseMainWindow() | Out-Null
