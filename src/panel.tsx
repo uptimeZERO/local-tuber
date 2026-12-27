@@ -1,5 +1,5 @@
 import { navigate, Reveal } from "./Interface";
-import { AudioControls, useAudio } from "./Audio";
+import { AudioControls, MicrophoneIcon, useAudio } from "./Audio";
 import { EffectsPanel } from "./EffectsPanel";
 import { Signal } from "./motion";
 import { listen } from "@tauri-apps/api/event";
@@ -193,6 +193,8 @@ function Panel() {
                 key={id}
                 role="tab"
                 id={id + "-tab"}
+                title={id === "audio" ? audio?.status : undefined}
+                aria-description={id === "audio" ? audio?.status : undefined}
                 aria-selected={page === id}
                 tabIndex={page === id ? 0 : -1}
                 onClick={() => navigate(() => setPage(id))}
@@ -215,21 +217,19 @@ function Panel() {
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 24 24"
-                  width="20"
-                  height="20"
+                  width={id === "audio" ? 24 : 20}
+                  height={id === "audio" ? 24 : 20}
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="1.9"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >
-                  <path
-                    d={
-                      id === "audio"
-                        ? "M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4"
-                        : "M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 2v5m-2.5-2.5h5M19 17v4m-2-2h4"
-                    }
-                  />
+                  {id === "audio" ? (
+                    <MicrophoneIcon audio={audio} />
+                  ) : (
+                    <path d="M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 2v5m-2.5-2.5h5M19 17v4m-2-2h4" />
+                  )}
                 </svg>
                 {id === "audio" ? "Audio" : "Effects"}
               </button>

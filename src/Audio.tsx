@@ -65,7 +65,7 @@ export function useAudio() {
 }
 const defaults = { start: -35, stop: -42, hold: 200 };
 const percent = (db: number) => 100 + (Math.min(0, Math.max(-120, db)) * 100) / 120 + "%";
-function Meter({ limits, active }: { limits: Thresholds; active: boolean }) {
+function usePeak(active: boolean) {
   const [level, set] = useState(-120);
   useEffect(() => {
     if (!active) {
@@ -81,6 +81,39 @@ function Meter({ limits, active }: { limits: Thresholds; active: boolean }) {
       void subscription.then((unlisten) => unlisten()).catch(() => {});
     };
   }, [active]);
+  return active ? level : -120;
+}
+
+export function MicrophoneIcon({ audio }: { audio?: PanelState }) {
+  const listening = !!audio?.active && !audio.muted;
+  const peak = usePeak(listening);
+  // Give ordinary speech most of the capsule, leaving headroom for loud peaks.
+  const fill = Math.min(1, Math.max(0, (peak + 60) / 60));
+  return (
+    <>
+      <defs>
+        <clipPath id="mic-capsule">
+          <rect x="8" y="2" width="8" height="13" rx="4" />
+        </clipPath>
+      </defs>
+      <g clipPath="url(#mic-capsule)" stroke="none">
+        <rect x="8" y="2" width="8" height="13" fill="#183f4b" />
+        {listening && <rect x="8" y={15 - 13 * fill} width="8" height="13" fill="var(--cyan)" />}
+      </g>
+      <rect x="8" y="2" width="8" height="13" rx="4" strokeWidth="1.5" />
+      <path d="M4.5 11a7.5 7.5 0 0 0 15 0M12 18.5V22m-3.5 0h7" />
+      {!listening && (
+        <>
+          <path d="M2.5 2.5l19 19" stroke="#141b24" strokeWidth="5" />
+          <path d="M2.5 2.5l19 19" strokeWidth="2.3" />
+        </>
+      )}
+    </>
+  );
+}
+
+function Meter({ limits, active }: { limits: Thresholds; active: boolean }) {
+  const level = usePeak(active);
   return (
     <div>
       <div className={css.row}>
