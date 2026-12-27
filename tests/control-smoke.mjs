@@ -197,15 +197,50 @@ try {
   }
   assert.equal((await post(status)).status, 401);
   assert.equal((await post(status, second)).status, 200);
+  const subscribe = async () => {
+    const stream = await fetch(url + "/events", {
+      headers: headers(second),
+      signal: AbortSignal.timeout(15000),
+    });
+    assert.equal(stream.status, 200);
+    return stream.body.pipeThrough(new TextDecoderStream()).getReader();
+  };
+  const pending = await subscribe();
+  const temporary = await post({ ...start, command: { ...start.command, seconds: 60 } }, second);
+  const outstanding = (await temporary.json()).key;
+  assert.ok(outstanding);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await enabled.click();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByText(/Listening on/).waitFor({ state: "hidden" });
   const disabled = await post(status, second).catch(() => null);
   assert.ok(disabled === null || disabled.status === 401);
+  while (!(await pending.read()).done) {
+    // No event stream may survive disable/re-enable.
+  }
   await enabled.click();
   await page.getByText(/Listening on/).waitFor();
-  assert.equal((await post(status, second)).status, 200);
+  const resumed = await subscribe();
+  const recovered = await (await post(status, second)).json();
+  assert.equal(recovered.queue[0].key, outstanding);
+  assert.equal((await post(status)).status, 401);
+  const cancelled = await post(
+    { type: "action", command: { type: "cancel", key: outstanding } },
+    second,
+  );
+  assert.ok(cancelled.ok);
+  let event = "";
+  while (!event.includes("\n\n")) {
+    const { done, value } = await resumed.read();
+    assert.ok(!done);
+    event += value;
+  }
+  assert.deepEqual(JSON.parse(event.split("\n\n")[0].replace(/^data:\s*/, "")), {
+    type: "queue",
+    current: null,
+  });
+  await resumed.cancel();
+  assert.deepEqual((await (await post(status, second)).json()).queue, []);
   await revoke();
   await page.getByText("Clients (0)", { exact: true }).waitFor();
   await enabled.click();

@@ -114,8 +114,12 @@ The 30-minute rendering test used two 800 × 800 browser sources in portable OBS
 - [x] **0.5.4** Add opt-in global hotkeys for global, character and effect presets in a separate Settings window opened from the header. Support Press, Hold, Timed and Toggle. Hold and Toggle pause the running action by default with a per-hotkey option to discard it. Handle conflicts, key repeat, deletion and focus changes.
 - [x] **0.5.5** Add opt-in authenticated loopback control and local executable commands. Expose selection, temporary actions, cancellation, lists and status. Publish events for speech, preset changes, action completion, mute and connection loss. Keep overlay access read-only. Use per-client revocable credentials, explicit permission to mute or unmute active direct capture and no raw audio, arbitrary files or shell access. Do not accept preset creation or editing from general integrations.
 - [x] **0.5.6** Add a settings action builder with test and copy controls, Streamer.bot instructions and generic examples. Verify another automation client. No focus stealing, cloud accounts or third-party credentials required.
-- [ ] **0.5.7** Evaluate an opt-in bundled stdio MCP server with generated client configuration. Only MCP may request separate permission for external preset creation and editing. Validate changes and explain client privacy implications.
-- [ ] **0.5.8** Test automation, overlap, reconnection, authentication, revocation and performance. Document setup and tested clients. Keep every integration disabled by default.
+- [x] **0.5.7 · Integration verification and performance.** Finish Milestone 5 with the existing hotkeys, CLI, HTTP API, event stream and action builder.
+  - [x] Verify a live Streamer.bot trigger while minimised and check that Local Tuber leaves focus with the foreground app. Verify permitted mute and unmute during direct capture without changing mixer settings.
+  - [x] Mix hotkeys, manual actions and automation. Check queue, pause, interrupt, cancellation and restoration after changing the saved selection mid-action.
+  - [x] Exercise restarts, event reconnection and status recovery, invalid credentials, revocation during an active stream and disabling integrations with clients connected.
+  - [x] Compare CPU, memory, command latency and microphone responsiveness with integrations off, idle and under bursts of actions. Record the environment and results.
+  - [x] Document tested clients, recovery steps and remaining limitations. Confirm integrations stay disabled on a fresh install.
 
 **Pass when** actions work while minimised, the preview agrees with the overlay, temporary changes restore the latest saved selection, and integrations can be disabled without interrupting normal use.
 
@@ -125,14 +129,42 @@ The 30-minute rendering test used two 800 × 800 browser sources in portable OBS
 
 **Windows verification, 0.5.5.** With a disposable profile and capture stopped, verified two independent clients, one-time token display, selection, timed completion, cancellation, CLI status, stream revocation and disable/re-enable. Rust tests cover digest persistence, invalid requests and idempotent local mute control. Live audio and third-party automation remain unverified for this step.
 
-**Windows verification, 0.5.6.** The builder, copied executable arguments and Windows PowerShell HTTP automation queued the same effect with pause and replacement. Checked invalid durations, mute permissions, cancellation of a saved selection test, read-only status and reduced motion. Streamer.bot setup follows its Run a Program documentation. Testing a live Streamer.bot trigger remains open.
+**Windows verification, 0.5.6.** The builder, copied executable arguments and Windows PowerShell HTTP automation queued the same effect with pause and replacement. Checked invalid durations, mute permissions, cancellation of a saved selection test, read-only status and reduced motion. Streamer.bot setup follows its Run a Program documentation. The live trigger check follows in 0.5.7.
 
-### 6. Package and document
+**Windows verification, 0.5.7.** An isolated Streamer.bot 1.0.7 portable copy ran a single Started trigger using Run a Program with a disposable token and a five-second character override. The minimised QA window stayed out of the foreground. The overlay feed changed artwork and restored its original idle asset. Verified saved credentials after restart, active stream disconnection, status recovery and cancellation after re-enabling integrations. A Rust regression test mixes a held shortcut with desktop and API actions, interruption, release and a changed saved selection. Direct capture from Voicemeeter Out B1 passed local mute, repeated mute and unmute. No mixer changes, rewards or live service accounts were involved.
+
+**Performance sample, 0.5.7.** Windows 11 Home, Ryzen 5 7600X, release builds with an isolated profile, native minimise at startup and WebView2 debugging. Measured Local Tuber and six WebView2 processes together. Each burst sent ten groups of 100 sequential temporary character requests, clearing each group, with three event subscribers and capture stopped. CPU is process CPU time divided by wall time in units of one logical core. Request times cover HTTP response, excluding rendering.
+
+| Four bursts of 1,000 actions each | 0.5.6 | 0.5.7 |
+| --- | --- | --- |
+| CPU during bursts | 67?83% | 24?27% |
+| Median request time | 0.31?0.35 ms | 0.27?0.31 ms |
+| 95th percentile request time | 0.75?1.05 ms | 0.65?0.86 ms |
+| Private memory after first and last recovery | 243 ? 289 MiB | 221 ? 228 MiB |
+
+Desktop queue snapshots now combine updates within a 16 ms interval. The overlay and action handlers still process each change immediately. With integrations disabled and enabled but idle, CPU stayed below 0.2% in short samples and private memory was about 260 and 256 MiB respectively. These short runs cannot establish long-term memory stability.
+
+With compilation stopped, median B1 desktop meter intervals were 20.1 ms with integrations disabled, idle and under four bursts of 60 actions. The corresponding 95th percentiles were 25.1, 24.7 and 20.9 ms. An earlier run during compilation reached 196 ms at the 95th percentile under load. These are event delivery intervals. End-to-end speech latency and sustained streaming under heavy CPU contention still need separate checks.
+
+### 6. Package and document for 1.0
 
 - [ ] Produce native release artifacts with a Windows, macOS and Linux CI matrix. Start with a Windows NSIS installer, macOS app in a DMG, and Linux deb plus AppImage where supported. Document architectures, Linux dependencies, executable permissions and any signing or notarisation limitations. Keep build secrets outside source control.
 - [ ] Support launching from a normal desktop shortcut or app menu. Enforce a single instance and focus the existing window on a second launch. Minimise keeps streaming. Explicit Quit shuts down the server and active audio source. Warn before closing the last window while an overlay is connected. Avoid a mandatory system tray dependency.
 - [ ] Document native audio dependencies, OS microphone permissions and device selection on each platform. Include a quick start covering calibration, adding a browser source by URL and recovering from launch-order problems. For OBS, leave Local file unchecked and explain Tools → WebSocket Server Settings only for optional OBS audio. Explain that the app must stay running. Never instruct streamers to capture the control window.
 - [ ] Verify the installed build on each available OS with no development tools running. Record which environments need manual validation, especially transparent WebM playback and OS credential-store access.
+
+### After 1.0 · Model Context Protocol (MCP)
+
+Build an optional bundled stdio MCP server with generated client configuration. Start with read-only tools and evaluate live control separately. Only MCP clients may request a distinct permission for external preset creation and editing. Validate proposed changes in Rust and design approval and preview before enabling writes. Explain which data an AI client may share with its provider.
+
+## Design guidance through 1.0
+
+Apply these checks to relevant changes throughout the remaining milestones so an MCP adapter can reuse the same behaviour after release.
+
+- Keep preset validation, action execution and permission checks in reusable Rust code. Keep HTTP, CLI and desktop-specific parsing and presentation separate from those operations.
+- Preserve stable preset IDs and compatible versioned requests, responses and events. Keep effect definitions and parameter limits available independently of UI labels. Test changes to shared behaviour across callers.
+- Keep client permissions explicit and revocable. Preserve the read-only overlay and the existing restriction on external preset editing. Return only the data each operation needs, excluding credentials, filesystem paths and raw audio.
+- Ship 1.0 without an MCP runtime, configuration UI or new client privileges.
 
 ## Engineering checks
 

@@ -415,13 +415,20 @@ impl Library {
                     (state.queue.deadline, state.action_state(now))
                 };
                 let _ = app.emit_to("main", "actions", &view);
+                // Coalesce bursts of desktop snapshots to one per frame. Commands,
+                // overlay updates and subscriber events are still dispatched immediately.
+                let next_frame = Instant::now() + Duration::from_millis(16);
                 if let Some(end) = deadline {
                     tokio::select! {
-                        _=tokio::time::sleep_until(end.into())=>{},
-                        _=lib.changed.notified()=>{},
+                        _ = tokio::time::sleep_until(end.into()) => continue,
+                        _ = lib.changed.notified() => {},
                     }
                 } else {
                     lib.changed.notified().await;
+                }
+                let wake = deadline.map_or(next_frame, |end| end.min(next_frame));
+                if wake > Instant::now() {
+                    tokio::time::sleep_until(wake.into()).await;
                 }
             }
         });

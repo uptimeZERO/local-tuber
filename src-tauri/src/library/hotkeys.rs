@@ -358,6 +358,66 @@ mod tests {
         assert!(cfg.validate(&book).is_err());
     }
     #[test]
+    fn hold_and_interrupt_restore_the_latest_selection_across_callers() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = open(dir.path());
+        let original = lib.view().book.current().id.clone();
+        let second = change(
+            &lib,
+            Edit::Create {
+                name: "Second".into(),
+            },
+        )
+        .unwrap()
+        .book
+        .current()
+        .id
+        .clone();
+        change(
+            &lib,
+            Edit::Set {
+                slot: crate::library::Slot::Idle,
+                url: None,
+            },
+        )
+        .unwrap();
+        change(
+            &lib,
+            Edit::Switch {
+                id: original.clone(),
+            },
+        )
+        .unwrap();
+
+        // The desktop and control API share the queue. A shortcut can suspend either.
+        let timed = |overlap| Command::Start {
+            target: Target::Character(original.clone()),
+            seconds: 60,
+            overlap,
+            replace: false,
+        };
+        lib.dispatch(timed(Overlap::Queue)).unwrap();
+        let waiting = lib.run(timed(Overlap::Queue)).unwrap().unwrap();
+        let mut hold = binding(Mode::Hold);
+        hold.target = Target::Character(second.clone());
+        lib.activate(hold.clone(), true).unwrap();
+        assert!(lib.feed.borrow().art.idle.is_none());
+        assert_eq!(lib.control_status()["queue"][1]["paused"], true);
+        let interrupt = lib.run(timed(Overlap::Interrupt)).unwrap().unwrap();
+        lib.activate(hold, false).unwrap();
+        assert_eq!(lib.control_status()["queue"][0]["key"], interrupt);
+        lib.select_target(Target::Character(second.clone()))
+            .unwrap();
+        assert!(lib.feed.borrow().art.idle.is_some());
+        lib.dispatch(Command::Cancel { key: interrupt }).unwrap();
+        assert_eq!(lib.control_status()["queue"][0]["paused"], false);
+        assert_eq!(lib.control_status()["queue"][1]["key"], waiting);
+        lib.dispatch(Command::Clear).unwrap();
+        assert!(lib.feed.borrow().art.idle.is_none());
+        assert_eq!(lib.control_status()["selection"]["character"], second);
+    }
+
+    #[test]
     fn stable_references_survive_rename_and_are_removed_on_delete() {
         let dir = tempfile::tempdir().unwrap();
         let lib = open(dir.path());

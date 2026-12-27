@@ -7,7 +7,7 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.5.6**
+**Windows x64 preview · 0.5.7**
 
 Meet **Pixel**, Local Tuber’s headset-wearing cat and mascot. Use Pixel’s artwork or bring your own. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
@@ -19,7 +19,7 @@ That felt like a lot to ask for something so simple. So I built Local Tuber. I w
 
 ## Get started
 
-1. Run `Local Tuber_0.5.6_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.5.7_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. Under the preview, choose **Replace** for each pose or keep the built-in cat. Select **Test speaking** to check the second pose.
 4. When you see **Server online**, select **Copy overlay URL**.
@@ -113,6 +113,8 @@ For example, you can make a channel point redemption switch to a surprised chara
 6. Save the sub-action and test it from Streamer.bot with Local Tuber running. Watch the **Actions** tab for the countdown. If the built-in test works but Streamer.bot does nothing, check the executable path, token and **Enable integrations**.
 
 Commands refer to presets by ID. Renaming a preset keeps the command working. If you delete and recreate it, copy the new arguments. **Switch saved preset** changes the saved selection, while **Temporary preset** restores it when the action finishes.
+
+**Tested on Windows** with Streamer.bot 1.0.7 using its startup trigger and a temporary character change while Local Tuber was minimised. The test used a separate profile without connected streaming accounts. Windows PowerShell also passed the HTTP automation check.
 
 ### Use the executable
 
@@ -242,6 +244,13 @@ Local Tuber measures volume on your computer. It does not record or transmit mic
 | OBS won’t connect                   | Check the server port and password. After an authentication error, correct the password and click **Connect** again. |
 | The avatar reacts to gameplay       | Choose a mic-only input and check your mixer routing.                                                                |
 | The controls appear on stream       | Replace the window capture with a browser source using the copied URL.                                               |
+
+### Recover an automation connection
+
+- If commands stop working, check **Settings ? Integrations** and confirm port `17832` is available. Keep the overlay on a separate port.
+- If you receive `401`, check the token for that client. A revoked token stays invalid after a restart. Create a new client token and update each place where the old one was used.
+- If a mute request returns `403`, check the client?s microphone permission. Start direct capture in Local Tuber before using mute.
+- If the event stream closes, reconnect and request status to recover the queue. Check the current queue before retrying a timed action so you don?t start it twice.
 
 ## Building from source
 
