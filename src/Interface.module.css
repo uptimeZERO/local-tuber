@@ -151,6 +151,9 @@ dialog:not([open]) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .reveal {
+    transition: none;
+  }
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {

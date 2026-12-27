@@ -131,18 +131,16 @@ function Panel() {
                   ? "Speaking"
                   : "Idle"}
             </span>
-            {actions.items.length > 0 && (
-              <ActiveAction
-                actions={actions}
-                open={() => {
-                  if (page === "actions") focusQueue();
-                  else {
-                    queueRequested.current = true;
-                    navigate(() => setPage("actions"));
-                  }
-                }}
-              />
-            )}
+            <ActiveAction
+              actions={actions}
+              open={() => {
+                if (page === "actions") focusQueue();
+                else {
+                  queueRequested.current = true;
+                  navigate(() => setPage("actions"));
+                }
+              }}
+            />
             <button
               className={css.preview}
               aria-pressed={testing}

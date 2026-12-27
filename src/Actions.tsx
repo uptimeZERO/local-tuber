@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Library } from "./Library";
@@ -62,20 +62,68 @@ function label(item: Item) {
 }
 
 export function ActiveAction({ actions, open }: { actions: Actions; open: () => void }) {
-  const { items, received } = actions;
+  const [last, remember] = useState(actions.items);
+  const visible = actions.items.length > 0;
+  useLayoutEffect(() => {
+    if (visible) remember(actions.items);
+  }, [actions.items, visible]);
+  const items = visible ? actions.items : last;
+  if (!items.length) return null;
   return (
-    <button className={css.live} onClick={open} title="Open action queue">
+    <button className={css.live} inert={!visible} onClick={open} title="Open action queue">
       <span>{label(items[0])}</span>
-      <strong>
-        <Countdown item={items[0]} received={received} />
-      </strong>
+      <strong>{visible ? <Countdown item={items[0]} received={actions.received} /> : "0s"}</strong>
       {items.length > 1 && <strong>+{items.length - 1}</strong>}
     </button>
   );
 }
 
+type QueueRow = { item: Item; index: number; leaving: boolean; count: number };
+function useQueueRows(items: Item[]) {
+  const list = useRef<HTMLOListElement>(null);
+  const [rows, setRows] = useState<QueueRow[]>([]);
+  useLayoutEffect(() => {
+    setRows((previous) => {
+      const next = items.map((item, index) => ({
+        item,
+        index,
+        leaving: false,
+        count: items.length,
+      }));
+      const keys = new Set(items.map((item) => item.key));
+      previous.forEach((row, index) => {
+        if (!keys.has(row.item.key)) next.splice(index, 0, { ...row, leaving: true });
+      });
+      return next;
+    });
+  }, [items]);
+
+  useLayoutEffect(() => {
+    if (!rows.some((row) => row.leaving)) return;
+    // Wait only for visual exits. Reduced motion has no animations and
+    // changing preference or hiding the tab can cancel one in progress.
+    const exits = Array.from(list.current!.querySelectorAll("li[inert]")).flatMap((row) =>
+      row.getAnimations(),
+    );
+    const remove = () => setRows((current) => current.filter((row) => !row.leaving));
+    if (!exits.length) {
+      remove();
+      return;
+    }
+    let stale = false;
+    void Promise.allSettled(exits.map((exit) => exit.finished)).then(() => {
+      if (!stale) remove();
+    });
+    return () => {
+      stale = true;
+    };
+  }, [rows]);
+  return { list, rows };
+}
+
 export function ActionsPanel({ actions, library }: { actions: Actions; library: Library }) {
   const { items, received } = actions;
+  const { list, rows } = useQueueRows(items);
   const [kind, choose] = useState<Kind>("effect");
   const [id, select] = useState("");
   const [replace, setReplace] = useState(false);
@@ -179,18 +227,21 @@ export function ActionsPanel({ actions, library }: { actions: Actions; library: 
         <h3 id="queue-heading" tabIndex={-1}>
           Action queue · {items.length}
         </h3>
-        {!!items.length && (
-          <button className={css.stop} onClick={() => void run({ type: "clear" })}>
-            Stop all
-          </button>
-        )}
+        <button
+          className={css.stop}
+          inert={!items.length}
+          onClick={() => void run({ type: "clear" })}
+        >
+          Stop all
+        </button>
       </div>
-      {!items.length ? (
+      <Reveal show={!items.length}>
         <p>No actions running or waiting.</p>
-      ) : (
-        <ol>
-          {items.map((item, i) => (
-            <li key={item.key} className={css.row}>
+      </Reveal>
+      <ol ref={list}>
+        {rows.map(({ item, index: i, leaving, count }) => (
+          <li key={item.key} inert={leaving}>
+            <div className={css.row}>
               <div>
                 <strong>{label(item)}</strong>
                 <div className={css.detail}>
@@ -206,12 +257,12 @@ export function ActionsPanel({ actions, library }: { actions: Actions; library: 
                 </div>
               </div>
               <button type="button" onClick={() => void run({ type: "cancel", key: item.key })}>
-                {i ? "Remove" : items.length > 1 ? "Skip" : "Stop"}
+                {i ? "Remove" : count > 1 ? "Skip" : "Stop"}
               </button>
-            </li>
-          ))}
-        </ol>
-      )}
+            </div>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

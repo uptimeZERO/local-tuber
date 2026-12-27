@@ -137,9 +137,18 @@ try {
   assert.ok(saved.active.some((row) => row.kind === "breath"));
   await tab("Actions").click();
   const run = byName("Run action");
+  const queueHeading = page.locator("#queue-heading");
+  await queueHeading.waitFor();
+  const headingTop = () =>
+    queueHeading.evaluate(
+      (el) =>
+        el.getBoundingClientRect().top - el.parentElement.parentElement.getBoundingClientRect().top,
+    );
+  const emptyTop = await headingTop();
   await label("Seconds").fill("30");
   await run.click();
   await byName("Stop").waitFor();
+  assert.equal(await headingTop(), emptyTop);
   assert.ok((await liveEffects()).active.some((row) => row.kind === "breath"));
   await label("Replace all effects").check();
   await run.click();
@@ -155,6 +164,24 @@ try {
   await byName("Stop").waitFor();
   assert.deepEqual((await liveEffects()).active, []);
   await byName("Stop all").click();
+  const queueRows = page.locator("#actions-panel li");
+  await queueRows.first().waitFor({ state: "detached" });
+  const characterTop = await headingTop();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  try {
+    await label("Seconds").fill("60");
+    await page.getByRole("combobox", { name: "When busy" }).selectOption("queue");
+    await run.click();
+    await run.click();
+    await byName("Remove").click();
+    await queueRows.nth(1).waitFor({ state: "detached" });
+    assert.equal(await queueRows.count(), 1);
+    await byName("Stop all").click();
+    await queueRows.first().waitFor({ state: "detached" });
+    assert.equal(await headingTop(), characterTop);
+  } finally {
+    await page.emulateMedia({ reducedMotion: null });
+  }
   await page.getByText("No actions running or waiting.").waitFor();
   await label("Seconds").fill("60");
   await page.getByRole("combobox", { name: "When busy" }).selectOption("queue");
