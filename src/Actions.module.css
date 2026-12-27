@@ -1,28 +1,14 @@
-.gear,
-.dialog button:not(.start) {
+.panel button:not(.start) {
   background: var(--secondary);
   color: #edf1f8;
   padding: 8px 12px;
 }
-.gear,
-.dialog button.close {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  flex-shrink: 0;
-}
-.gear:hover,
-.dialog h3,
+.panel h3,
 .detail,
 .live strong {
-  color: var(--audio);
+  color: var(--actions);
 }
-.dialog button.close {
-  font-size: 24px;
-  line-height: 1;
-}
+
 .live {
   position: absolute;
   bottom: 12px;
@@ -35,7 +21,7 @@
   max-width: 92%;
   background: #101219f5;
   color: white;
-  border: 1px solid #386774;
+  border: 1px solid #71683c;
   border-radius: 24px;
   padding: 7px 14px;
   font-size: 13px;
@@ -45,34 +31,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.dialog {
-  margin: min(10vh, 80px) max(3vw, calc(50vw - 676px)) auto auto;
-  width: min(440px, 94vw);
-  max-height: 87dvh;
-  font-size: 14px;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  box-shadow: 0 16px 60px #0007;
-}
-.dialog::backdrop {
-  background: #06081844;
-}
-.dialog h2,
-.dialog h3,
-.dialog p,
-.dialog ol {
+.panel h3,
+.panel p,
+.panel ol {
   margin: 0;
 }
-.dialog h3 {
+.panel h3 {
   font-size: 16px;
 }
-.dialog p {
+.panel p {
   color: #bdc6d7;
   margin-top: 5px;
   font-weight: 400;
 }
-.dialog p[role="alert"],
-.dialog button.stop {
+.panel p[role="alert"],
+.panel button.stop {
   color: #ffa6b2;
 }
 .row {
@@ -81,10 +54,10 @@
   justify-content: space-between;
   gap: 10px;
 }
-.dialog form {
-  border-block: 1px solid #393f50;
-  margin: 16px 0;
-  padding: 16px 0;
+.panel form {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+  padding-bottom: 16px;
 }
 .fields {
   display: grid;
@@ -117,45 +90,36 @@
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--audio);
+  accent-color: var(--accent);
 }
 .start {
   margin-top: 16px;
   width: 100%;
 }
-.dialog ol {
+.panel ol {
   padding: 0;
-  max-height: 30vh;
-  overflow: auto;
-  scrollbar-width: thin;
 }
-.dialog li {
+.panel li {
   padding: 10px 4px;
   overflow-wrap: anywhere;
-  border-bottom: 1px solid #393f50;
+  border-bottom: 1px solid var(--line);
 }
-.dialog li button {
+.panel li strong {
+  color: #f9f6e8;
+}
+.panel li button {
   flex-shrink: 0;
 }
 .detail {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.dialog li + li .detail {
+.panel li + li .detail {
   color: #bdc6d7;
-}
-@media (max-width: 920px) {
-  .dialog {
-    margin: auto;
-    max-height: 94dvh;
-  }
-  .dialog::backdrop {
-    background: #06081899;
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .live,
-  .dialog li {
+  .panel li {
     animation: appear 160ms ease-out;
   }
   @keyframes appear {

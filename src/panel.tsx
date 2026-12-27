@@ -1,17 +1,18 @@
 import { navigate, Reveal } from "./Interface";
 import { AudioControls, MicrophoneIcon, useAudio } from "./Audio";
 import { EffectsPanel } from "./EffectsPanel";
-import { Settings, ActiveAction, useActions } from "./Actions";
+import { ActionsPanel, ActiveAction, useActions } from "./Actions";
 import { Signal } from "./motion";
 import { listen } from "@tauri-apps/api/event";
 import { Artwork, Presets, useLibrary } from "./Library";
-import { Activity, ViewTransition, useState, useEffect } from "react";
+import { Activity, ViewTransition, useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { Avatar, type Snapshot } from "./Avatar";
 import css from "./Panel.module.css";
 
 type Status = [string, string | null, Snapshot];
+const tabs = ["audio", "effects", "actions"] as const;
 function Panel() {
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +22,19 @@ function Panel() {
   const [testing, test] = useState(false);
   const [testActive, setTestActive] = useState(true);
   const [speaking, setSpeaking] = useState(false);
-  const [page, setPage] = useState<"audio" | "effects">("audio");
+  const [page, setPage] = useState<(typeof tabs)[number]>("audio");
+  const queueRequested = useRef(false);
+  function focusQueue() {
+    const heading = document.getElementById("queue-heading");
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "nearest" });
+  }
+  useLayoutEffect(() => {
+    if (page === "actions" && queueRequested.current) {
+      queueRequested.current = false;
+      focusQueue();
+    }
+  }, [page]);
   const [level, setLevel] = useState(100);
   const [live] = useState(() => new Signal());
   const [simulated] = useState(() => new Signal());
@@ -89,7 +102,6 @@ function Panel() {
         <button disabled={!url || !!error} onClick={copyUrl}>
           {copy}
         </button>
-        <Settings actions={actions} library={library} />
       </header>
       <Reveal show={!!library.error}>
         <p className={css.error} role="alert">
@@ -103,10 +115,10 @@ function Panel() {
             {library.current && (
               <Avatar
                 revision={0}
-                art={actions.state.art ?? library.current.art}
+                art={actions.art ?? library.current.art}
                 resolve={library.resolve}
                 signal={signal}
-                effects={actions.state.effects ?? library.profile?.settings}
+                effects={actions.effects ?? library.profile?.settings}
                 speaking={testing ? testActive : speaking}
               />
             )}
@@ -119,7 +131,18 @@ function Panel() {
                   ? "Speaking"
                   : "Idle"}
             </span>
-            {actions.state.items.length > 0 && <ActiveAction actions={actions} />}
+            {actions.items.length > 0 && (
+              <ActiveAction
+                actions={actions}
+                open={() => {
+                  if (page === "actions") focusQueue();
+                  else {
+                    queueRequested.current = true;
+                    navigate(() => setPage("actions"));
+                  }
+                }}
+              />
+            )}
             <button
               className={css.preview}
               aria-pressed={testing}
@@ -192,11 +215,12 @@ function Panel() {
         </div>
         <aside className={css.settings} data-page={page}>
           <div role="tablist" aria-label="Settings" className={css.pageTabs}>
-            {(["audio", "effects"] as const).map((id) => (
+            {tabs.map((id, index) => (
               <button
                 key={id}
                 role="tab"
                 id={id + "-tab"}
+                aria-controls={id + "-panel"}
                 title={id === "audio" ? audio?.status : undefined}
                 aria-description={id === "audio" ? audio?.status : undefined}
                 aria-selected={page === id}
@@ -206,14 +230,13 @@ function Panel() {
                   const key = event.key;
                   if (!["Home", "End", "ArrowLeft", "ArrowRight"].includes(key)) return;
                   event.preventDefault();
+                  const step = key === "ArrowLeft" ? -1 : 1;
                   const next =
                     key === "Home"
-                      ? "audio"
+                      ? tabs[0]
                       : key === "End"
-                        ? "effects"
-                        : id === "audio"
-                          ? "effects"
-                          : "audio";
+                        ? tabs[tabs.length - 1]
+                        : tabs[(index + step + tabs.length) % tabs.length];
                   navigate(() => setPage(next));
                   document.getElementById(next + "-tab")?.focus();
                 }}
@@ -231,11 +254,13 @@ function Panel() {
                 >
                   {id === "audio" ? (
                     <MicrophoneIcon audio={audio} />
+                  ) : id === "actions" ? (
+                    <path d="M13.5 2 4 14h7l-.5 8L20 10h-7z" />
                   ) : (
                     <path d="M10 4c1 6 2 7 8 8-6 1-7 2-8 8-1-6-2-7-8-8 6-1 7-2 8-8ZM19 2v5m-2.5-2.5h5M19 17v4m-2-2h4" />
                   )}
                 </svg>
-                {id === "audio" ? "Audio" : "Effects"}
+                {id === "audio" ? "Audio" : id === "effects" ? "Effects" : "Actions"}
               </button>
             ))}
           </div>
@@ -246,6 +271,7 @@ function Panel() {
             <div className={css.pages}>
               <div
                 role="tabpanel"
+                id="effects-panel"
                 aria-labelledby="effects-tab"
                 hidden={page !== "effects"}
                 className={css.page}
@@ -256,6 +282,7 @@ function Panel() {
               </div>
               <div
                 role="tabpanel"
+                id="audio-panel"
                 aria-labelledby="audio-tab"
                 hidden={page !== "audio"}
                 className={css.page}
@@ -270,6 +297,17 @@ function Panel() {
                   ) : (
                     <p>Opening audio controls…</p>
                   )}
+                </Activity>
+              </div>
+              <div
+                role="tabpanel"
+                id="actions-panel"
+                aria-labelledby="actions-tab"
+                hidden={page !== "actions"}
+                className={css.page}
+              >
+                <Activity mode={page === "actions" ? "visible" : "hidden"}>
+                  <ActionsPanel actions={actions} library={library} />
                 </Activity>
               </div>
             </div>

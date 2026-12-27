@@ -7,7 +7,7 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.5.0**
+**Windows x64 preview · 0.5.1**
 
 Meet **Pixel**, Local Tuber’s headset-wearing cat and mascot. Use Pixel’s artwork or bring your own. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
@@ -19,7 +19,7 @@ That felt like a lot to ask for something so simple. So I built Local Tuber. I w
 
 ## Get started
 
-1. Run `Local Tuber_0.5.0_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.5.1_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. Under the preview, choose **Replace** for each pose or keep the built-in cat. Select **Test speaking** to check the second pose.
 4. When you see **Server online**, select **Copy overlay URL**.
@@ -60,7 +60,7 @@ For example, duplicate your usual preset and call it “Quiet stream”. Keep th
 
 ## Run a temporary action
 
-Open **Settings** (the gear in the header), choose a character, effect or global preset, set the duration in seconds and select **Run action**. The action appears in the preview and **on your live overlay**. You can close Settings or minimise Local Tuber. Click the countdown on the preview to reopen the queue.
+Open **Actions** beside Audio and Effects, choose a character, effect or global preset, set the duration in seconds and select **Run action**. The action appears in the preview and **on your live overlay**. You can switch tabs or minimise Local Tuber. Click the countdown on the preview to reopen the queue.
 
 For a quick reaction, create a character called “Pixel surprised” with its own idle and speaking artwork. Run it for five seconds to change expressions while keeping your usual effects. Choose a global preset to switch both artwork and effects together.
 

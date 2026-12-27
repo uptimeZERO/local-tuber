@@ -25,10 +25,13 @@ try {
   await tab("Audio").focus();
   for (const [key, name] of [
     ["ArrowRight", "Effects"],
+    ["ArrowRight", "Actions"],
     ["ArrowRight", "Audio"],
+    ["ArrowLeft", "Actions"],
     ["ArrowLeft", "Effects"],
     ["Home", "Audio"],
-    ["End", "Effects"],
+    ["End", "Actions"],
+    ["ArrowLeft", "Effects"],
   ]) {
     await page.keyboard.press(key);
     await page.getByRole("tabpanel", { name }).waitFor();
@@ -132,7 +135,7 @@ try {
   }
   const saved = await liveEffects();
   assert.ok(saved.active.some((row) => row.kind === "breath"));
-  await byName("Settings").click();
+  await tab("Actions").click();
   const run = byName("Run action");
   await label("Seconds").fill("30");
   await run.click();
@@ -153,7 +156,25 @@ try {
   assert.deepEqual((await liveEffects()).active, []);
   await byName("Stop all").click();
   await page.getByText("No actions running or waiting.").waitFor();
-  await byName("Close settings").click();
+  await label("Seconds").fill("60");
+  await page.getByRole("combobox", { name: "When busy" }).selectOption("queue");
+  for (let i = 0; i < 16; i++) await run.click();
+  const panel = page.getByRole("tabpanel", { name: "Actions" });
+  await panel.getByRole("listitem").nth(15).waitFor();
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  assert.equal(
+    await panel.getByRole("list").evaluate((el) => el.scrollHeight > el.clientHeight),
+    false,
+  );
+  await tab("Audio").click();
+  await page.getByRole("tabpanel", { name: "Audio" }).waitFor();
+  await page.getByTitle("Open action queue").click();
+  await panel.waitFor();
+  assert.equal(await label("Seconds").inputValue(), "60");
+  assert.equal(await page.evaluate(() => document.activeElement.id), "queue-heading");
+  await byName("Stop all").click();
+  await page.getByText("No actions running or waiting.").waitFor();
+  await tab("Effects").click();
   assert.deepEqual(await liveEffects(), saved);
   console.log("Timed actions, merging, replacement, pause, resume and restoration passed");
   await byName("Delete effect preset").click();

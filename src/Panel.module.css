@@ -2,6 +2,7 @@
   color-scheme: dark;
   scrollbar-gutter: stable;
   --cyan: #00ffff;
+  --actions: color-mix(in srgb, #ffff00 50%, #fff1d6);
   --pink: #ff0066;
   --audio: color-mix(in srgb, var(--cyan) 48%, #dcdfeb);
   --effects: color-mix(in srgb, var(--pink) 46%, #ffe8f4);
@@ -142,6 +143,12 @@ section {
   --line: #644054;
   --secondary: #463142;
 }
+.settings[data-page="actions"] {
+  --accent: var(--actions);
+  --paper: #28261c;
+  --line: #5d5638;
+  --secondary: #46412e;
+}
 .pages {
   background: var(--paper);
   border-radius: 0 0 16px 16px;
@@ -149,7 +156,7 @@ section {
 .pageTabs {
   height: 52px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: end;
 }
 .pageTabs button {
@@ -158,6 +165,8 @@ section {
   align-items: center;
   gap: 9px;
   font-size: 16px;
+  padding-inline: 4px;
+  white-space: nowrap;
   height: 46px;
   border: 1px solid #343846;
   border-bottom: none;
@@ -169,6 +178,9 @@ section {
   color: var(--audio);
 }
 .pageTabs button:last-child svg {
+  color: var(--actions);
+}
+.pageTabs button:nth-child(2) svg {
   color: var(--effects);
 }
 .pageTabs button[aria-selected="true"] {
@@ -555,16 +567,18 @@ dialog .actions {
 }
 @media (min-width: 761px) {
   section {
+    --workspace-height: max(430px, calc(100dvh - 118px));
     padding-block: 18px;
     align-items: start;
     gap: 3%;
   }
   .stage {
-    height: calc(100vh - 365px);
-    min-height: 300px;
+    flex: 1 0 190px;
+    height: auto;
+    min-height: 0;
   }
   .page {
-    height: max(355px, calc(100vh - 170px));
+    height: calc(var(--workspace-height) - 52px);
   }
 }
 .simulation {
@@ -584,11 +598,19 @@ dialog .actions {
 }
 @media (min-width: 761px) {
   section {
-    grid-template-columns: minmax(280px, 1fr) minmax(412px, 41%);
+    grid-template-columns: minmax(280px, 1fr) clamp(412px, 46%, 570px);
   }
   section > div:first-child {
     position: sticky;
     top: 12px;
+    display: flex;
+    flex-direction: column;
+    min-height: var(--workspace-height);
+  }
+}
+@media (min-width: 761px) and (max-width: 910px) {
+  section {
+    --workspace-height: max(430px, calc(100dvh - 169px));
   }
 }
 @media (min-width: 761px) and (max-width: 900px) {
@@ -600,6 +622,11 @@ dialog .actions {
   .thumb {
     height: 42px;
     width: 48px;
+  }
+}
+@media (max-height: 650px), (max-width: 910px) and (max-height: 725px) {
+  .settings[data-page="actions"] .page {
+    height: auto;
   }
 }
 section > div:first-child {
@@ -643,7 +670,8 @@ section > div:first-child {
   .settings[data-page="audio"] {
     --direction: -10px;
   }
-  .settings[data-page="effects"] {
+  .settings[data-page="effects"],
+  .settings[data-page="actions"] {
     --direction: 10px;
   }
   .management::details-content {
