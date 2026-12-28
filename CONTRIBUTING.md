@@ -8,7 +8,7 @@ Use Node 24 with npm, Rust stable with rustfmt and Clippy, and the [Tauri prereq
 | `npm run dev`                            | Build the overlay and serve the panel for development. Desktop commands require Tauri |
 | `npm run overlay`                        | Rebuild the standalone OBS entry before compiling Rust                                |
 | `npm run build`                          | Type-check and build both frontend entries                                            |
-| `npm run tauri:build`                    | Build the native executable and Windows NSIS installer                                |
+| `npm run tauri:build`                    | Build the native executable and packages for the current OS                           |
 | `npm run lint`, `npm run typecheck`      | Run Oxlint and strict TypeScript checks                                               |
 | `npm run format`, `npm run format:check` | Apply or verify Oxfmt formatting                                                      |
 | `npm test`                               | Run Vitest                                                                            |
@@ -18,11 +18,42 @@ After `npm run build`, run `cargo fmt --check`, `cargo clippy --locked --all-tar
 
 Rust embeds only `overlay-dist` for HTTP delivery. The separate desktop bundle uses Tauri IPC. Both views import the same renderer and two original SVGs. The read-only event stream sends the speaking flag, public artwork references and revision. The desktop resolves imported media through its scoped asset protocol. The browser source uses `/media/{id}` with HEAD and byte-range support. The server binds IPv4 loopback and checks Host and Origin. Other local processes can read the overlay.
 
+## Native packages
+
+Run `npm run tauri:build` on the target OS. Tauri merges the matching `src-tauri/tauri.<platform>.conf.json` with the shared configuration. The default output root is `src-tauri/target/release/bundle/`.
+
+| Runner         | Architecture  | Package                               |
+| -------------- | ------------- | ------------------------------------- |
+| Windows        | x64           | `nsis/*-setup.exe`                    |
+| macOS 15       | Apple Silicon | `dmg/*.dmg`                           |
+| macOS 15 Intel | x64           | `dmg/*.dmg`                           |
+| Ubuntu 24.04   | x64           | `deb/*.deb` and `appimage/*.AppImage` |
+
+The **Checks** workflow runs on pushes, pull requests and manual dispatch. Each successful job uploads its own installers and `SHA256SUMS` for 14 days. Download from the run's **Artifacts** section and extract the ZIP before checking hashes. Use `Get-FileHash -Algorithm SHA256` on Windows, `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum -c SHA256SUMS` on Linux. These are test artifacts. The workflow has read-only repository access and publishes no releases.
+
+### Windows
+
+The installer uses NSIS and the app uses WebView2. The smoke suite builds a separate executable with local debugging enabled after packaging. Only the installer goes into the artifact. Preview builds are unsigned. For public distribution, sign the executable and installer with a trusted Windows code signing identity and verify both signatures.
+
+### macOS
+
+Install Xcode and its command line tools. Build on the matching architecture. The configured deployment target is macOS 11. Verify the oldest supported OS separately before claiming compatibility. CI mounts each disk image read-only, checks its executable architecture and microphone permission description, then verifies the ad hoc signature. To test, copy Local Tuber to Applications and grant microphone access when using direct capture.
+
+CI uses `APPLE_SIGNING_IDENTITY=-` for ad hoc signing. Gatekeeper may block downloaded previews. For distribution outside the App Store, use [Developer ID signing and notarisation](https://v2.tauri.app/distribute/sign/macos/) in a protected release job, staple the ticket and verify the downloaded image on a clean Mac. Keep certificate material and credentials in a protected secret store. Never expose them to pull request builds.
+
+### Linux
+
+The **Install native dependencies** step in [Checks](.github/workflows/checks.yml) lists the Ubuntu build packages. WebKitGTK 4.1 renders the desktop panel, ALSA handles capture, and saved OBS passwords require a running Secret Service on the session bus. GStreamer provides video playback. The [AppImage configuration](https://v2.tauri.app/distribute/appimage/) includes the media framework. Build on the oldest distribution you intend to support and test codec support there.
+
+CI extracts both packages and checks executable permissions. Install the Debian package with the system package manager to resolve dependencies. For AppImage, install FUSE 2 compatibility support (`libfuse2t64` on Ubuntu 24.04) and enable **Allow executing file as program** in file properties after extracting the ZIP. Alternatively, run `chmod +x ./*.AppImage` in the extracted artifact directory. Test global shortcuts under the intended display server.
+
+### Before promoting a build
+
+On a clean machine, launch from the desktop without a development server. Check direct capture, OBS audio, a transparent WebM, the overlay URL, a hotkey and saved settings after restart. Verify the installed build with the release checklist in [the roadmap](PNGTuber-Plan.md). Record the OS, architecture and any limitations.
+
 ## Audio
 
 A dedicated Rust worker owns one active input. CPAL reduces each input buffer to a timestamped peak before passing it through a bounded queue. The OBS v5 client uses the second element of each channel in `inputLevelsMul`, the peak after mixer gain. Both paths drive the same monotonic detector. The desktop reads the current level independently of avatar changes. Settings live in `audio.json` under the platform app data directory. Opt-in password storage uses the OS keychain.
-
-For Linux development, install the ALSA and D-Bus development packages in addition to Tauri's prerequisites. On Debian-based systems these include `libasound2-dev`, `libdbus-1-dev` and `pkg-config`.
 
 ## Media and presets
 

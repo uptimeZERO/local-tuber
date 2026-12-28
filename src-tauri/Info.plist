@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>NSMicrophoneUsageDescription</key>
-<string>Local Tuber measures your selected microphone's volume to animate your avatar.</string>
-</dict></plist>
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Local Tuber uses your microphone level to animate your avatar. Audio stays on this Mac and is never recorded.</string>
+</dict>
+</plist>

@@ -156,6 +156,8 @@ With compilation stopped, median B1 desktop meter intervals were 20.1 ms with in
 - [ ] **0.6.5 — Documentation and GitHub release preparation.** Finish platform-specific installation, troubleshooting and recovery guidance. Review licensing, third-party acknowledgements, release notes, checksums, supported systems and remaining manual checks.
 - [ ] **1.0.0 — First stable release.** Verify the release definition below against packaged artifacts before publishing.
 
+**0.6.1 packaging checks.** The Windows x64 NSIS upgrade preserved audio and presets. The installed overlay and installer checksum passed locally. The Checks workflow now targets Windows x64, macOS on Apple Silicon and Intel, and Ubuntu 24.04 x64. Each successful job uploads test packages and SHA-256 checksums. Keep the packaging gate open until both DMGs, the Debian package and AppImage pass native CI. Test installation and desktop launch separately on each platform before release.
+
 **0.6.0 Windows checks.** An isolated build recovered four malformed files, reported a missing microphone without activating another device and retried an occupied overlay port. A second launch focused the minimised window. Both normal bounds and maximisation survived a restart. Closing with a live overlay allowed Escape or Quit, including with Settings open. Without an overlay the app closed directly. Monitor removal has unit coverage. Physical display changes, mixed DPI, live capture shutdown and other operating systems still need hands-on checks.
 
 **Scope review.** Evaluate optional tray support, launch at login, portable backup and restore, and privacy-preserving update notifications separately. Keep normal use independent of a tray, online service or mandatory update checks.

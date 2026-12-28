@@ -1,33 +1,86 @@
 name: Checks
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  windows:
-    runs-on: windows-latest
+  desktop:
+    name: ${{ matrix.check }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { check: windows, runner: windows-latest, arch: x64 }
+          - { check: macos-arm64, runner: macos-15, arch: arm64 }
+          - { check: macos-intel, runner: macos-15-intel, arch: x64 }
+          - { check: linux, runner: ubuntu-24.04, arch: x64 }
+    runs-on: ${{ matrix.runner }}
     env:
       HUSKY: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-      - run: rustup component add rustfmt clippy
+      - name: Install native dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libssl-dev libasound2-dev libdbus-1-dev patchelf xdg-utils \
+            libfuse2t64 gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good
       - run: npm ci
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-      - run: cargo fmt --check
-        working-directory: src-tauri
-      - run: cargo clippy --locked --all-targets -- -D warnings
-        working-directory: src-tauri
+      - name: Check sources
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          rustup component add rustfmt clippy
+          npm run lint
+          npm run format:check
+          npm test
+          npm run build
+          cd src-tauri
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+      - name: Build native packages
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then export APPLE_SIGNING_IDENTITY="-"; fi
+          npm run tauri:build
       - run: cargo test --locked
         working-directory: src-tauri
-      - run: npm run tauri:build
+      - name: Check Debian and AppImage payloads
+        if: runner.os == 'Linux'
+        working-directory: src-tauri/target/release/bundle
+        run: |
+          test "$(dpkg-deb -f deb/*.deb Architecture)" = amd64
+          dpkg-deb -x deb/*.deb "$RUNNER_TEMP/deb"
+          test -x "$RUNNER_TEMP/deb/usr/bin/local-tuber"
+          test -x appimage/*.AppImage
+          appimage/*.AppImage --appimage-extract > /dev/null
+          test -x squashfs-root/AppRun
+          test -x squashfs-root/usr/bin/local-tuber
+      - name: Verify the app inside the disk image
+        if: runner.os == 'macOS'
+        working-directory: src-tauri/target/release/bundle
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}
+        run: |
+          mount="$RUNNER_TEMP/tuber-dmg"
+          hdiutil attach dmg/*.dmg -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          app="$mount/Local Tuber.app"
+          plist="$app/Contents/Info.plist"
+          executable="$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$plist")"
+          test -x "$executable"
+          lipo "$executable" -verify_arch "$EXPECTED_ARCH"
+          plutil -extract NSMicrophoneUsageDescription raw "$plist"
+          codesign --verify --deep --strict "$app"
       - name: Build unbundled smoke test executable
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           # Elevated WebView2 ignores environment overrides. Pass the flags through
@@ -39,6 +92,7 @@ jobs:
           @{ app = @{ windows = $windows } } | ConvertTo-Json -Depth 32 | Set-Content $config -Encoding utf8NoBOM
           npm run tauri:build -- --no-bundle --config "$config"
       - name: Smoke test packaged assets
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $app = Start-Process -FilePath src-tauri/target/release/local-tuber.exe -PassThru -WindowStyle Hidden
@@ -78,3 +132,26 @@ jobs:
               if (!$app.WaitForExit(3000)) { $app.Kill() }
             }
           }
+      - name: Collect installers and checksums
+        shell: bash
+        working-directory: src-tauri/target/release/bundle
+        run: |
+          mkdir packages
+          case "$RUNNER_OS" in
+            Windows) cp nsis/*-setup.exe packages/ ;;
+            macOS) cp dmg/*.dmg packages/ ;;
+            Linux) cp deb/*.deb appimage/*.AppImage packages/ ;;
+          esac
+          cd packages
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            shasum -a 256 -- * > SHA256SUMS
+          else
+            sha256sum -- * > SHA256SUMS
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Local-Tuber-${{ runner.os }}-${{ matrix.arch }}
+          path: src-tauri/target/release/bundle/packages/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

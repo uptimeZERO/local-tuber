@@ -1,7 +1,9 @@
 [package]
 name = "local-tuber"
-version = "0.6.0"
+version = "0.6.1"
 edition = "2021"
+authors = ["Local Tuber contributors"]
+description = "Animate a local browser overlay with your voice"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

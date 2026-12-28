@@ -7,9 +7,11 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.6.0**
+**Windows x64 preview · 0.6.1**
 
 Meet **Pixel**, Local Tuber’s headset-wearing cat and mascot. Use Pixel’s artwork or bring your own. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
+
+Windows x64 is the tested preview. Experimental packages for macOS (Apple Silicon and Intel) and Linux x64 (Debian package and AppImage) are configured for [GitHub Actions](https://github.com/uptimeZERO/local-tuber/actions/workflows/checks.yml). See the [platform guide](CONTRIBUTING.md#native-packages) for dependencies, permissions and signing status.
 
 ## Why Local Tuber?
 
@@ -19,7 +21,7 @@ That felt like a lot to ask for something so simple. So I built Local Tuber. I w
 
 ## Get started
 
-1. Run `Local Tuber_0.6.0_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.6.1_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. Under the preview, choose **Replace** for each pose or keep the built-in cat. Select **Test speaking** to check the second pose.
 4. When you see **Server online**, select **Copy overlay URL**.
@@ -260,4 +262,4 @@ If Local Tuber cannot parse a settings file, it keeps the original with a unique
 
 ## Building from source
 
-See the [development guide](CONTRIBUTING.md) for prerequisites, build commands and tests. The Windows build writes the installer to `src-tauri/target/release/bundle/nsis/`.
+See the [development guide](CONTRIBUTING.md) for prerequisites, build commands and tests. Native packages are written to `src-tauri/target/release/bundle/`.
