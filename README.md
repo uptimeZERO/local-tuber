@@ -7,7 +7,7 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.5.7**
+**Windows x64 preview · 0.6.0**
 
 Meet **Pixel**, Local Tuber’s headset-wearing cat and mascot. Use Pixel’s artwork or bring your own. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
@@ -19,7 +19,7 @@ That felt like a lot to ask for something so simple. So I built Local Tuber. I w
 
 ## Get started
 
-1. Run `Local Tuber_0.5.7_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.6.0_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. Under the preview, choose **Replace** for each pose or keep the built-in cat. Select **Test speaking** to check the second pose.
 4. When you see **Server online**, select **Copy overlay URL**.
@@ -31,6 +31,8 @@ Keep Local Tuber running while streaming. You can minimise it. On launch it rest
 If your browser source was open during the upgrade, refresh it once to load the new effects. After that, changes appear live.
 
 The desktop controls respect your system’s reduced motion preference. You can adjust avatar motion separately under **Effects**.
+
+Opening Local Tuber again brings the existing window forward. The main window and Settings remember their size and position between sessions. If you close the main window while a browser source is connected, choose **Cancel** to keep the overlay running or **Quit** to disconnect it. This warning detects a connected overlay even when you are offline.
 
 ## Add your artwork
 
@@ -235,6 +237,10 @@ Increase **Hold** if the avatar flickers between words. **Reset detection** rest
 Local Tuber measures volume on your computer. It does not record or transmit microphone audio. The overlay at `http://127.0.0.1:17831/overlay` receives the speaking state, artwork references, visual settings and a revision number. With mic influence enabled, it also receives a level from 0 to 100. Other apps on the same computer can read the overlay and request registered media by ID. No cloud account is required.
 
 ## Troubleshooting
+
+**Settings reset at startup**
+
+If Local Tuber cannot parse a settings file, it keeps the original with a unique `.invalid` extension in `%APPDATA%\app.localtuber.desktop`. The startup notice names the affected files. Close Local Tuber before restoring a known good backup under the original filename. Keep the backup private.
 
 | Problem                             | What to do                                                                                                           |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------- |

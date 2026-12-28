@@ -115,11 +115,19 @@ struct Service {
     problem: Option<&'static str>,
 }
 
-pub fn setup(app: &tauri::App, root: PathBuf) {
+pub fn shutdown(app: &AppHandle) {
+    app.state::<Mutex<Service>>().lock().unwrap().stop();
+    let _ = app.state::<Library>().events.send(Value::Null);
+}
+
+pub fn setup(
+    app: &tauri::App,
+    root: PathBuf,
+    recovery: &mut crate::lifecycle::Recovery,
+) -> std::io::Result<()> {
     let path = root.join("integrations.json");
-    let config: Config = std::fs::read(&path)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+    let config: Config = recovery
+        .read(&path, |bytes| serde_json::from_slice(bytes).ok())?
         .unwrap_or_default();
     let mut service = Service {
         path,
@@ -134,6 +142,7 @@ pub fn setup(app: &tauri::App, root: PathBuf) {
         }
     }
     app.manage(Mutex::new(service));
+    Ok(())
 }
 
 impl Service {

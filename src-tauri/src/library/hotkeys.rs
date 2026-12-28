@@ -209,6 +209,12 @@ fn report(app: &AppHandle, message: String) {
     let _ = app.emit_to("main", "library-error", message);
 }
 
+pub fn shutdown(app: &AppHandle) {
+    if app.state::<Keys>().lock().unwrap().available {
+        let _ = app.global_shortcut().unregister_all();
+    }
+}
+
 pub fn setup(app: &AppHandle) {
     let plugin = tauri_plugin_global_shortcut::Builder::new()
         .with_handler(|app, key, event| {
@@ -308,7 +314,9 @@ pub async fn open_settings(app: AppHandle) -> Result<(), String> {
         Some(args) => builder.additional_browser_args(args),
         None => builder,
     };
-    builder.build().map(|_| ()).map_err(|e| e.to_string())
+    builder.build().map_err(|e| e.to_string())?;
+    crate::lifecycle::restore(&app, "settings");
+    Ok(())
 }
 
 #[cfg(test)]

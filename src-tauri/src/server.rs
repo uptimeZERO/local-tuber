@@ -76,11 +76,32 @@ async fn asset(Path(name): Path<String>) -> Response {
     }
 }
 
-async fn events(State(feed): State<Feed>) -> impl IntoResponse {
+#[derive(Clone, Default)]
+pub struct Viewers(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+
+impl Viewers {
+    pub fn connected(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Relaxed) > 0
+    }
+    fn subscribe(&self) -> Subscription {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Subscription(self.0.clone())
+    }
+}
+struct Subscription(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+async fn events(State((feed, viewers)): State<(Feed, Viewers)>) -> impl IntoResponse {
     // Each new connection starts with a complete snapshot. Between revisions
     // only the normalised effect level can change.
+    let subscription = viewers.subscribe();
     let mut revision = None;
     let stream = WatchStream::new(feed.subscribe()).map(move |state| {
+        let _lease = &subscription;
         let event = if revision == Some(state.revision) {
             Event::default()
                 .event("drive")
@@ -94,7 +115,7 @@ async fn events(State(feed): State<Feed>) -> impl IntoResponse {
     Sse::new(stream).keep_alive(KeepAlive::default())
 }
 
-pub fn router(feed: Feed, library: crate::library::Library) -> Router {
+pub fn router(feed: Feed, library: crate::library::Library, viewers: Viewers) -> Router {
     let host = format!("127.0.0.1:{}", library.port());
     Router::new()
         .route(
@@ -122,7 +143,7 @@ pub fn router(feed: Feed, library: crate::library::Library) -> Router {
         )
         .route("/events", get(events))
         .layer(middleware::from_fn_with_state(host, guard))
-        .with_state(feed)
+        .with_state((feed, viewers))
 }
 
 #[cfg(test)]
@@ -132,9 +153,14 @@ mod tests {
     use tower::ServiceExt;
     async fn fetch(feed: &Feed, url: &str, host: &str, origin: &str) -> Response {
         let root = tempfile::tempdir().unwrap();
-        let lib =
-            crate::library::Library::open(root.path().into(), feed.clone(), Default::default());
-        router(feed.clone(), lib)
+        let lib = crate::library::Library::open(
+            root.path().into(),
+            feed.clone(),
+            Default::default(),
+            &mut Default::default(),
+        )
+        .unwrap();
+        router(feed.clone(), lib, Viewers::default())
             .oneshot(
                 Request::builder()
                     .uri(url)
@@ -146,6 +172,23 @@ mod tests {
             .await
             .unwrap()
     }
+    #[tokio::test]
+    async fn only_live_overlay_streams_protect_close() {
+        let viewers = Viewers::default();
+        let feed = watch::channel(Snapshot::default()).0;
+        let _desktop = feed.subscribe();
+        assert!(!viewers.connected());
+        let first = events(State((feed.clone(), viewers.clone())))
+            .await
+            .into_response();
+        let second = events(State((feed, viewers.clone()))).await.into_response();
+        assert!(viewers.connected());
+        drop(first);
+        assert!(viewers.connected());
+        drop(second);
+        assert!(!viewers.connected());
+    }
+
     #[tokio::test]
     async fn serves_only_overlay() {
         let feed = watch::channel(Snapshot::default()).0;

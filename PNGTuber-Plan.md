@@ -146,12 +146,19 @@ Desktop queue snapshots now combine updates within a 16 ms interval. The overlay
 
 With compilation stopped, median B1 desktop meter intervals were 20.1 ms with integrations disabled, idle and under four bursts of 60 actions. The corresponding 95th percentiles were 25.1, 24.7 and 20.9 ms. An earlier run during compilation reached 196 ms at the 95th percentile under load. These are event delivery intervals. End-to-end speech latency and sustained streaming under heavy CPU contention still need separate checks.
 
-### 6. Package and document for 1.0
+### 6. Prepare Local Tuber for 1.0
 
-- [ ] Produce native release artifacts with a Windows, macOS and Linux CI matrix. Start with a Windows NSIS installer, macOS app in a DMG, and Linux deb plus AppImage where supported. Document architectures, Linux dependencies, executable permissions and any signing or notarisation limitations. Keep build secrets outside source control.
-- [ ] Support launching from a normal desktop shortcut or app menu. Enforce a single instance and focus the existing window on a second launch. Minimise keeps streaming. Explicit Quit shuts down the server and active audio source. Warn before closing the last window while an overlay is connected. Avoid a mandatory system tray dependency.
-- [ ] Document native audio dependencies, OS microphone permissions and device selection on each platform. Include a quick start covering calibration, adding a browser source by URL and recovering from launch-order problems. For OBS, leave Local file unchecked and explain Tools → WebSocket Server Settings only for optional OBS audio. Explain that the app must stay running. Never instruct streamers to capture the control window.
-- [ ] Verify the installed build on each available OS with no development tools running. Record which environments need manual validation, especially transparent WebM playback and OS credential-store access.
+- [x] **0.6.0 — Application lifecycle and reliability.** Warn before quitting with a connected overlay. Restore and focus the main window on a second launch. Remember window size, position and maximisation, including display changes. Shut down capture, hotkeys, automation and overlay listeners cleanly. Recover from malformed settings, missing inputs and occupied ports.
+- [ ] **0.6.1 — Cross-platform builds and packaging.** Build Windows NSIS, macOS DMG and Linux deb plus AppImage where supported in a CI matrix. Document architectures, executable permissions, dependencies, signing and notarisation. Keep secrets out of source control.
+- [ ] **0.6.2 — Onboarding and first run.** Guide a new user through artwork, microphone permissions, device choice, calibration and adding the URL as a browser source. Explain launch order, keeping the app running and optional OBS WebSocket audio. Leave Local file unchecked in OBS. Never direct users to capture the control window.
+- [ ] **0.6.3 — Accessibility and final UI polish.** Check keyboard navigation, focus, screen-reader labels, contrast, high DPI, narrow layouts and reduced motion. Finalise Pixel, the app icon and installer presentation.
+- [ ] **0.6.4 — Performance and extended stability.** Run long sessions with animation, capture, reconnects and integration load. Compare resource usage and responsiveness with the 0.5.7 baseline. Check installed builds without development tools, transparent WebM and OS credential stores on each available system.
+- [ ] **0.6.5 — Documentation and GitHub release preparation.** Finish platform-specific installation, troubleshooting and recovery guidance. Review licensing, third-party acknowledgements, release notes, checksums, supported systems and remaining manual checks.
+- [ ] **1.0.0 — First stable release.** Verify the release definition below against packaged artifacts before publishing.
+
+**0.6.0 Windows checks.** An isolated build recovered four malformed files, reported a missing microphone without activating another device and retried an occupied overlay port. A second launch focused the minimised window. Both normal bounds and maximisation survived a restart. Closing with a live overlay allowed Escape or Quit, including with Settings open. Without an overlay the app closed directly. Monitor removal has unit coverage. Physical display changes, mixed DPI, live capture shutdown and other operating systems still need hands-on checks.
+
+**Scope review.** Evaluate optional tray support, launch at login, portable backup and restore, and privacy-preserving update notifications separately. Keep normal use independent of a tray, online service or mandatory update checks.
 
 ### After 1.0 · Model Context Protocol (MCP)
 

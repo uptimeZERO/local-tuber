@@ -4,6 +4,7 @@ import {
   addTransitionType,
   startTransition,
   useId,
+  useCallback,
   useRef,
   useState,
   type ReactNode,
@@ -105,7 +106,7 @@ export function Reveal({ show, children }: { show: boolean; children: ReactNode 
 type Confirmation = {
   title: string;
   message: string;
-  action: "Run test" | "Revoke" | "Remove" | "Delete" | "Reset";
+  action: "Quit" | "Run test" | "Revoke" | "Remove" | "Delete" | "Reset";
   apply: () => void | Promise<boolean>;
 };
 
@@ -114,12 +115,13 @@ export function useConfirmation(error?: string, clear?: () => void) {
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  function ask(next: Confirmation) {
+  const ask = useCallback((next: Confirmation) => {
+    if (ref.current?.open) return;
     // Commit the title and action before native focus moves. Only a user
     // action can open the dialog, including after an Activity resumes.
     flushSync(() => setRequest(next));
     ref.current?.showModal();
-  }
+  }, []);
   async function accept() {
     if (!request || busy) return;
     setBusy(true);

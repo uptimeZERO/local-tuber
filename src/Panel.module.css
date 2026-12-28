@@ -715,3 +715,20 @@ section > div:first-child {
     translate: 0 -4px;
   }
 }
+
+.recovery {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+  margin: 12px 3% 0;
+  padding: 12px 16px;
+  font-size: 14px;
+  color: var(--actions);
+  background: #26251f;
+  border-radius: 10px;
+}
+.recovery button {
+  background: var(--secondary);
+  color: #fff;
+}

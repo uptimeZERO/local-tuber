@@ -1,4 +1,4 @@
-import { navigate, Reveal } from "./Interface";
+import { navigate, Reveal, useConfirmation } from "./Interface";
 import { AudioControls, MicrophoneIcon, useAudio } from "./Audio";
 import { EffectsPanel } from "./EffectsPanel";
 import { ActionsPanel, ActiveAction, useActions } from "./Actions";
@@ -26,6 +26,48 @@ function dismissSplash() {
   const fade = splash.getAnimations();
   if (fade.length) void Promise.allSettled(fade.map((a) => a.finished)).then(finish);
   else finish();
+}
+function Lifecycle() {
+  const [error, setError] = useState("");
+  const [recovered, setRecovered] = useState<string[]>([]);
+  const { ask, dialog } = useConfirmation(error, () => setError(""));
+  useEffect(() => {
+    const sub = listen("confirm-quit", () =>
+      ask({
+        title: "Quit Local Tuber?",
+        message:
+          "An overlay is connected. Quitting will interrupt it. Minimise Local Tuber to keep your avatar running.",
+        action: "Quit",
+        apply: async () => {
+          try {
+            await invoke("quit");
+            return true;
+          } catch {
+            setError("Could not close Local Tuber. Please try again.");
+            return false;
+          }
+        },
+      }),
+    );
+    void invoke<string[]>("startup_notices").then(setRecovered);
+    return () => {
+      void sub.then((stop) => stop());
+    };
+  }, [ask]);
+  return (
+    <>
+      {dialog}
+      <Reveal show={recovered.length > 0}>
+        <div className={css.recovery} role="alert">
+          <span>
+            Restored defaults for {recovered.join(", ")}. The original files were saved with an
+            .invalid extension in the app data folder.
+          </span>
+          <button onClick={() => setRecovered([])}>Dismiss</button>
+        </div>
+      </Reveal>
+    </>
+  );
 }
 function Panel() {
   const [url, setUrl] = useState("");
@@ -126,6 +168,7 @@ function Panel() {
         </button>
         <SettingsButton report={library.report} />
       </header>
+      <Lifecycle />
       <Reveal show={!!library.error}>
         <p className={css.error} role="alert">
           {library.error}

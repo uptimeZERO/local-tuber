@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::HashSet,
     fs,
-    io::{Read, Write},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Duration,
@@ -440,25 +440,21 @@ pub struct View {
     folder: PathBuf,
 }
 impl Library {
-    pub fn open(root: PathBuf, feed: Feed, legacy: Thresholds) -> Self {
+    pub fn open(
+        root: PathBuf,
+        feed: Feed,
+        legacy: Thresholds,
+        recovery: &mut crate::lifecycle::Recovery,
+    ) -> io::Result<Self> {
         let path = root.join("presets.json");
-        let loaded = fs::read(&path)
-            .ok()
-            .and_then(|data| Book::load(&data))
-            .filter(Book::valid);
+        let loaded = recovery.read(&path, |bytes| Book::load(bytes).filter(Book::valid))?;
         let dirty = loaded.is_none();
-        if dirty && path.exists() {
-            let _ = fs::rename(
-                &path,
-                root.join(format!("presets-{}.invalid", Uuid::new_v4())),
-            );
-        }
         let book = loaded.unwrap_or_else(|| Book::new(legacy));
         feed.send_modify(|s| {
             s.art = book.current().art.clone();
             s.effects = book.settings()
         });
-        Self {
+        Ok(Self {
             root,
             feed,
             events: tokio::sync::broadcast::channel(128).0,
@@ -471,7 +467,7 @@ impl Library {
                 generation: 0,
                 dirty,
             })),
-        }
+        })
     }
     pub fn thresholds(&self) -> Thresholds {
         self.inner.lock().unwrap().book.thresholds

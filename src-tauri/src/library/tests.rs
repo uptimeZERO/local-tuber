@@ -14,7 +14,9 @@ pub(super) fn open(root: &Path) -> Library {
             start: -30,
             ..Default::default()
         },
+        &mut Default::default(),
     )
+    .unwrap()
 }
 pub(super) fn change(lib: &Library, edit: Edit) -> Result<View> {
     let active = lib.view().book.current().id.clone();
@@ -349,7 +351,7 @@ async fn media_ranges_and_scope() {
     let temp = tempfile::tempdir().unwrap();
     let lib = open(temp.path());
     let url = import(&lib);
-    let app = router(lib.feed.clone(), lib);
+    let app = router(lib.feed.clone(), lib, Default::default());
     let fetch = |method: &str, url: &str, range: &str| {
         let mut req = Request::builder()
             .method(method)

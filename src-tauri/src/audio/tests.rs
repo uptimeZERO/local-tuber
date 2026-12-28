@@ -34,11 +34,11 @@ fn settings_recovery_mute_and_switch() {
     assert!(!w.feed.borrow().speaking);
     w.action(Action::Mode { mode: Mode::Obs });
     assert!(w.source.is_none() && !w.panel.settings.enabled);
-    let saved = Settings::load(&w.path);
+    let saved = Settings::load(&w.path, &mut Default::default()).unwrap();
     assert!(saved.mode == Mode::Obs && saved.mute && saved.mic == "test");
     assert!(!fs::read_to_string(&w.path).unwrap().contains("not-saved"));
     fs::write(&w.path, b"{").unwrap();
-    assert!(Settings::load(&w.path) == Settings::default());
+    assert!(Settings::load(&w.path, &mut Default::default()).unwrap() == Settings::default());
 }
 
 type Socket = WebSocket<TcpStream>;

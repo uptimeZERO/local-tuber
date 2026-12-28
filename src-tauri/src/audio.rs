@@ -27,7 +27,7 @@ pub enum Mode {
 }
 
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
-struct Settings {
+pub struct Settings {
     version: u8,
     mode: Mode,
     mic: String,
@@ -55,12 +55,17 @@ impl Default for Settings {
     }
 }
 impl Settings {
-    fn load(path: &Path) -> Self {
-        fs::read(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Self>(&bytes).ok())
-            .filter(|s| s.version == 1 && s.port > 0 && s.thresholds.valid())
-            .unwrap_or_default()
+    pub fn load(path: &Path, recovery: &mut crate::lifecycle::Recovery) -> std::io::Result<Self> {
+        Ok(recovery
+            .read(path, |bytes| {
+                serde_json::from_slice::<Self>(bytes)
+                    .ok()
+                    .filter(|s| s.version == 1 && s.port > 0 && s.thresholds.valid())
+            })?
+            .unwrap_or_default())
+    }
+    pub fn thresholds(&self) -> Thresholds {
+        self.thresholds
     }
     fn save(&self, path: &Path) -> std::io::Result<()> {
         let parent = path.parent().unwrap();
@@ -104,6 +109,8 @@ pub enum Action {
     #[serde(skip)]
     SetMute(bool),
     #[serde(skip)]
+    Shutdown(mpsc::Sender<()>),
+    #[serde(skip)]
     Thresholds {
         value: Thresholds,
     },
@@ -113,6 +120,13 @@ pub struct Audio {
     panel: Mutex<Panel>,
 }
 impl Audio {
+    pub fn shutdown(&self) {
+        // Drop the stream without changing the user's auto-resume preference.
+        let (ack, done) = mpsc::channel();
+        if self.tx.send(Action::Shutdown(ack)).is_ok() {
+            let _ = done.recv_timeout(Duration::from_millis(500));
+        }
+    }
     pub fn status(&self) -> serde_json::Value {
         let p = self.panel.lock().unwrap();
         serde_json::json!({"active":p.active,"muted":p.muted,"speaking":p.speaking})
@@ -262,6 +276,7 @@ impl Worker {
     }
     fn action(&mut self, action: Action) {
         match action {
+            Action::Shutdown(_) => unreachable!(),
             Action::Mode { mode } => {
                 self.close();
                 self.panel.inputs.clear();
@@ -440,12 +455,13 @@ impl Worker {
     }
 }
 
-pub fn legacy(root: &Path) -> Thresholds {
-    Settings::load(&root.join("audio.json")).thresholds
-}
-pub fn launch(app: &tauri::App, feed: Feed, thresholds: Thresholds) -> tauri::Result<()> {
+pub fn launch(
+    app: &tauri::App,
+    feed: Feed,
+    thresholds: Thresholds,
+    mut settings: Settings,
+) -> tauri::Result<()> {
     let path = app.path().app_data_dir()?.join("audio.json");
-    let mut settings = Settings::load(&path);
     settings.thresholds = thresholds;
     let panel = Panel {
         settings,
@@ -539,6 +555,11 @@ pub fn launch(app: &tauri::App, feed: Feed, thresholds: Thresholds) -> tauri::Re
                 None => 80,
             };
             match rx.recv_timeout(Duration::from_millis(delay)) {
+                Ok(Action::Shutdown(ack)) => {
+                    w.close();
+                    let _ = ack.send(());
+                    break;
+                }
                 Ok(action) => w.action(action),
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
                 Err(mpsc::RecvTimeoutError::Timeout) => {}

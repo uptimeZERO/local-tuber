@@ -22,6 +22,22 @@ try {
     assert.equal(caret[2], true);
     assert.ok(caret[1].includes(caret[0]));
   }
+  // Exercise the desktop close event without shutting down the shared smoke instance.
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    await page.emulateMedia({ reducedMotion });
+    await page.evaluate(() =>
+      window.__TAURI_INTERNALS__.invoke("plugin:event|emit", {
+        event: "confirm-quit",
+        payload: null,
+      }),
+    );
+    const prompt = page.getByRole("dialog", { name: "Quit Local Tuber?" });
+    await prompt.waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Cancel");
+    await page.keyboard.press("Escape");
+    await prompt.waitFor({ state: "hidden" });
+  }
+  await page.emulateMedia({ reducedMotion: null });
   const events = "http://127.0.0.1:" + (process.env.TUBER_OVERLAY_PORT || "17831") + "/events";
   const stream = await fetch(events, {
     signal: AbortSignal.timeout(8000),

@@ -1,6 +1,6 @@
 [package]
 name = "local-tuber"
-version = "0.5.7"
+version = "0.6.0"
 edition = "2021"
 
 [build-dependencies]
@@ -31,6 +31,9 @@ tempfile = "3"
 keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
 tower = { version = "0.5", features = ["util"] }
 tauri-plugin-global-shortcut = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
