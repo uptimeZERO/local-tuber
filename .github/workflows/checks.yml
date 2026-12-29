@@ -144,11 +144,14 @@ jobs:
             macOS) cp dmg/*.dmg packages/ ;;
             Linux) cp deb/*.deb appimage/*.AppImage packages/ ;;
           esac
+          cp "$GITHUB_WORKSPACE/LICENSE" "$GITHUB_WORKSPACE/PIXEL.md" "$GITHUB_WORKSPACE"/src-tauri/notices/*.txt packages/
           cd packages
           if [[ "$RUNNER_OS" == macOS ]]; then
             shasum -a 256 -- * > SHA256SUMS
+            shasum -a 256 -c SHA256SUMS
           else
             sha256sum -- * > SHA256SUMS
+            sha256sum -c SHA256SUMS
           fi
       - uses: actions/upload-artifact@v7
         with:

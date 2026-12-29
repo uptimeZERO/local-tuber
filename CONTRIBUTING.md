@@ -49,6 +49,8 @@ CI extracts both packages and checks executable permissions. Install the Debian 
 
 ### Before promoting a build
 
+Follow the [release checklist](docs/release.md) and review the [preview notes](CHANGELOG.md). The native build runs `node scripts/notices.mjs` to generate `src-tauri/notices/THIRD-PARTY.txt` for the target. The script reads Cargo metadata and the installed npm production packages. For crates without a licence file in the archive, `scripts/licences` contains upstream texts with revision URLs. Revisit these files when updating dependencies. Review the flagged objc2 SDK terms on macOS and the actual libraries bundled into each Linux AppImage.
+
 On a clean machine, launch from the desktop without a development server. Check direct capture, OBS audio, a transparent WebM, the overlay URL, a hotkey and saved settings after restart. Verify the installed build with the release checklist in [the roadmap](PNGTuber-Plan.md). Record the OS, architecture and any limitations.
 
 ## Audio

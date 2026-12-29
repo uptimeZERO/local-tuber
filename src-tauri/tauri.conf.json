@@ -1,11 +1,11 @@
 {
   "productName": "Local Tuber",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "identifier": "app.localtuber.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run build && node scripts/notices.mjs",
     "frontendDist": "../dist"
   },
   "app": {
@@ -27,6 +27,12 @@
   "bundle": {
     "active": true,
     "category": "Entertainment",
+    "license": "MIT",
+    "resources": {
+      "../LICENSE": "LICENSE.txt",
+      "../PIXEL.md": "PIXEL.md",
+      "notices/": "notices/"
+    },
     "shortDescription": "Animate a local browser overlay with your voice",
     "icon": [
       "icons/32x32.png",

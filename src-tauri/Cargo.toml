@@ -1,8 +1,10 @@
 [package]
 name = "local-tuber"
-version = "0.6.5"
+version = "0.6.6"
 edition = "2021"
-authors = ["Local Tuber contributors"]
+authors = ["uptimeZERO_"]
+license = "MIT"
+repository = "https://github.com/uptimeZERO/local-tuber"
 description = "Animate a local browser overlay with your voice"
 
 [build-dependencies]
