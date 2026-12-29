@@ -153,53 +153,55 @@ function Detection({ audio, limits, onThresholds }: Controls) {
   }
   return (
     <>
-      <Meter limits={value} active={audio.active && !audio.muted} />
-      {(["start", "stop", "hold"] as const).map((key) => {
-        const ms = key === "hold";
-        const label = { start: "Start", stop: "Stop", hold: "Hold" }[key];
-        const min = ms ? 0 : key === "start" ? value.stop + 1 : -120;
-        const max = ms ? 2000 : key === "stop" ? value.start - 1 : 0;
-        const valid = (raw: string) =>
-          raw !== "" && Number.isInteger(+raw) && +raw >= min && +raw <= max;
-        const raw = draft?.key === key ? draft.value : String(value[key]);
-        return (
-          <div key={key}>
-            <div className={css.control}>
-              <label htmlFor={key}>{label}</label>
-              <input
-                type="range"
-                aria-label={label + " slider"}
-                min={ms ? 0 : -120}
-                max={ms ? 2000 : 0}
-                value={value[key]}
-                onChange={(e) =>
-                  apply({ ...value, [key]: Math.min(max, Math.max(min, +e.target.value)) })
-                }
-              />
-              <input
-                id={key}
-                type="number"
-                min={min}
-                max={max}
-                value={raw}
-                aria-invalid={!valid(raw)}
-                onBlur={() => setDraft(undefined)}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setDraft({ key, value: raw });
-                  if (valid(raw)) apply({ ...value, [key]: +raw });
-                }}
-              />
-              <span>{ms ? "ms" : "dB"}</span>
-            </div>
-            <Reveal show={!valid(raw)}>
-              <div className={css.error}>
-                Enter a whole number from {min} to {max}.
+      <div data-target="calibrate">
+        <Meter limits={value} active={audio.active && !audio.muted} />
+        {(["start", "stop", "hold"] as const).map((key) => {
+          const ms = key === "hold";
+          const label = { start: "Start", stop: "Stop", hold: "Hold" }[key];
+          const min = ms ? 0 : key === "start" ? value.stop + 1 : -120;
+          const max = ms ? 2000 : key === "stop" ? value.start - 1 : 0;
+          const valid = (raw: string) =>
+            raw !== "" && Number.isInteger(+raw) && +raw >= min && +raw <= max;
+          const raw = draft?.key === key ? draft.value : String(value[key]);
+          return (
+            <div key={key}>
+              <div className={css.control}>
+                <label htmlFor={key}>{label}</label>
+                <input
+                  type="range"
+                  aria-label={label + " slider"}
+                  min={ms ? 0 : -120}
+                  max={ms ? 2000 : 0}
+                  value={value[key]}
+                  onChange={(e) =>
+                    apply({ ...value, [key]: Math.min(max, Math.max(min, +e.target.value)) })
+                  }
+                />
+                <input
+                  id={key}
+                  type="number"
+                  min={min}
+                  max={max}
+                  value={raw}
+                  aria-invalid={!valid(raw)}
+                  onBlur={() => setDraft(undefined)}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setDraft({ key, value: raw });
+                    if (valid(raw)) apply({ ...value, [key]: +raw });
+                  }}
+                />
+                <span>{ms ? "ms" : "dB"}</span>
               </div>
-            </Reveal>
-          </div>
-        );
-      })}
+              <Reveal show={!valid(raw)}>
+                <div className={css.error}>
+                  Enter a whole number from {min} to {max}.
+                </div>
+              </Reveal>
+            </div>
+          );
+        })}
+      </div>
       <button className={css.link} onClick={() => apply(defaults)}>
         Reset detection
       </button>
@@ -221,6 +223,7 @@ export function AudioControls({ audio, limits, onThresholds }: Controls) {
     <div>
       <Segments
         items={["Microphone", "OBS WebSocket"]}
+        targets={[undefined, "obs"]}
         index={direct ? 0 : 1}
         select={(i) => {
           setPassword(null);
@@ -230,7 +233,7 @@ export function AudioControls({ audio, limits, onThresholds }: Controls) {
       <Carousel>
         <div key={s.mode}>
           <Reveal show={!direct && !running}>
-            <div className={css.connection}>
+            <div data-target="connection" className={css.connection}>
               <label>
                 Port
                 <input
@@ -264,6 +267,7 @@ export function AudioControls({ audio, limits, onThresholds }: Controls) {
           <Reveal show={direct || audio.active}>
             <div className={css.row}>
               <select
+                data-target="source"
                 aria-label={direct ? "Microphone" : "OBS input"}
                 value={selected}
                 onChange={(e) =>
@@ -280,7 +284,11 @@ export function AudioControls({ audio, limits, onThresholds }: Controls) {
                 ))}
               </select>
               {direct && (
-                <button className={css.secondary} onClick={() => void send({ type: "refresh" })}>
+                <button
+                  data-target="refresh"
+                  className={css.secondary}
+                  onClick={() => void send({ type: "refresh" })}
+                >
                   Refresh
                 </button>
               )}
@@ -299,6 +307,7 @@ export function AudioControls({ audio, limits, onThresholds }: Controls) {
               </button>
             ) : (
               <button
+                data-target="capture"
                 disabled={direct ? selected < 0 : !validPort}
                 onClick={() => {
                   void send({ type: "start", password, port: direct ? s.port : +port, remember });
@@ -311,6 +320,7 @@ export function AudioControls({ audio, limits, onThresholds }: Controls) {
             {!direct && running && !audio.active && (
               <button
                 className={css.secondary}
+                data-target="capture"
                 onClick={() =>
                   void send({ type: "start", password: null, port: s.port, remember: s.remember })
                 }
@@ -326,6 +336,7 @@ export function AudioControls({ audio, limits, onThresholds }: Controls) {
               ) : (
                 <button
                   className={css.secondary}
+                  data-target="mute"
                   aria-pressed={s.mute}
                   onClick={() => void send({ type: "mute" })}
                 >

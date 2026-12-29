@@ -32,6 +32,13 @@ function Instructions({
         </>
       );
     case 1:
+      if (audio?.active)
+        return (
+          <>
+            Your {obs ? "OBS connection" : "microphone capture"} is active. Choose a mic-only{" "}
+            {obs ? "source" : "input"} in <b>Audio</b>, then speak and check the meter.
+          </>
+        );
       if (obs)
         return (
           <>
@@ -103,23 +110,65 @@ type Props = {
   audio?: PanelState;
   testing: boolean;
   offline: boolean;
+  audioVisible: boolean;
+  character?: string;
   change: (step: number | null) => void;
 };
 
-export function SetupGuide({ open, step: current, change, ...props }: Props) {
+function targets(
+  step: number,
+  { testing, offline, audio }: Pick<Props, "testing" | "offline" | "audio">,
+) {
+  if (step === 0) return "preview artwork";
+  if (step === 3) return offline ? "retry" : "copy";
+  const obs = audio?.settings.mode === "obs";
+  if (step === 2) {
+    if (testing) return "preview";
+    if (audio?.active) return audio.muted ? (obs ? "source" : "mute") : "calibrate";
+  }
+  if (audio?.active) return "source";
+  return obs ? "connection capture" : step === 1 ? "source capture refresh obs" : "source capture";
+}
+
+export function SetupGuide({
+  open,
+  step: current,
+  change,
+  audioVisible,
+  character,
+  ...props
+}: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   const last = current === titles.length - 1;
+  const hints = targets(current, props);
   useLayoutEffect(() => {
-    const el = frame.current!;
-    const main = el.closest("main")!;
-    const observer = new ResizeObserver(([entry]) =>
-      main.style.setProperty("--guide-space", entry.contentRect.height + "px"),
+    if (!open) return;
+    const main = frame.current!.closest("main")!;
+    const selector = hints
+      .split(" ")
+      .map((name) => '[data-target="' + name + '"]')
+      .join(",");
+    const controls = Array.from(main.querySelectorAll<HTMLElement>(selector)).filter(
+      (el) => !el.closest("[inert]:not(#root),[hidden]"),
     );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+    for (const el of controls) el.dataset.guided = "";
+    // Scroll the component only. Keyboard focus stays on the step heading.
+    const lastControl = controls.at(-1);
+    lastControl?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return () => {
+      for (const el of controls) delete el.dataset.guided;
+    };
+  }, [
+    open,
+    current,
+    hints,
+    audioVisible,
+    character,
+    props.audio?.settings.mode,
+    props.audio?.settings.enabled,
+  ]);
   useLayoutEffect(() => {
     if (open) heading.current?.focus();
   }, [open, current]);

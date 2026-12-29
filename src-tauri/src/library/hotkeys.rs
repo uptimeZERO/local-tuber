@@ -299,7 +299,8 @@ pub async fn open_settings(app: AppHandle) -> Result<(), String> {
     )
     .title("Local Tuber · Settings")
     .inner_size(660., 670.)
-    .min_inner_size(500., 460.)
+    .resizable(false)
+    .maximizable(false)
     .background_color(tauri::window::Color(16, 18, 25, 255))
     .center();
     // Both windows share a WebView2 profile and must use identical browser arguments.

@@ -13,6 +13,12 @@ Trace each conditional render through both directions. Include empty states, bad
 - For React list removals, retain keyed visual rows until their exit finishes. See `useQueueRows` in `src/Actions.tsx`. Apply the real operation immediately. Exiting rows must be inert and excluded from counts and commands. Keep focus on an available control if the focused element disappears.
 - For navigation and dialogs, check existing view transitions and native dialog styles in `src/Interface.module.css` before adding another animation. Avoid animating the same change twice.
 
+## Slide between tabs
+
+- Determine direction from the previous and next visible tab indices for clicks, keyboard navigation and programmatic changes. Selecting a tab to the right brings its content in from the right while the old content leaves to the left. Reverse both directions for a tab to the left. A middle tab must work from either side. Selecting the current tab should leave the view still.
+- For segmented controls, reuse `Segments`, `Carousel` and `navigate(update, nextIndex - currentIndex)` from `src/Interface.tsx`. Keep the moving selection indicator outside the content snapshot. For the main panel tabs keep the shorter directional slide and the continuous tab border.
+- Clip both views to the content area throughout the slide, including view-transition snapshots. Keep the tab strip and fixed controls stationary. Verify the middle tab from both directions, rapid reversals, scrolling and reduced motion. Switching must remain functional without view-transition support.
+
 ## Make motion optional
 
 Define usable final states without animation. Add motion under `@media (prefers-reduced-motion: no-preference)`. Explicitly cancel active transitions under `reduce` when switching preferences could leave an exit running. Keep the desktop preference independent of the avatar's Disable motion setting.

@@ -65,9 +65,6 @@ pub fn startup_notices(state: tauri::State<Recovery>) -> (Vec<String>, bool) {
 struct Placement {
     x: i32,
     y: i32,
-    width: u32,
-    height: u32,
-    maximized: bool,
 }
 
 impl Placement {
@@ -76,27 +73,35 @@ impl Placement {
         let dy = i64::from(self.y) - i64::from(origin.1);
         dx >= -16 && dx + 120 <= i64::from(size.0) && dy >= -8 && dy + 40 <= i64::from(size.1)
     }
-    fn fit(mut self, origin: (i32, i32), size: (u32, u32), frame: (u32, u32)) -> Self {
-        let center = !self.fits_title(origin, size);
-        self.width = self.width.min(size.0.saturating_sub(frame.0)).max(1);
-        self.height = self.height.min(size.1.saturating_sub(frame.1)).max(1);
-        let right = size.0.saturating_sub(self.width + frame.0);
-        let bottom = size.1.saturating_sub(self.height + frame.1);
-        if center {
-            self.x = origin.0.saturating_add_unsigned(right / 2);
-            self.y = origin.1.saturating_add_unsigned(bottom / 2);
+
+    fn fit(self, origin: (i32, i32), size: (u32, u32), outer: (u32, u32)) -> Self {
+        let right = size.0.saturating_sub(outer.0);
+        let bottom = size.1.saturating_sub(outer.1);
+        if self.fits_title(origin, size) {
+            Self {
+                x: self
+                    .x
+                    .clamp(origin.0, origin.0.saturating_add_unsigned(right)),
+                y: self
+                    .y
+                    .clamp(origin.1, origin.1.saturating_add_unsigned(bottom)),
+            }
         } else {
-            self.x = self.x.min(origin.0.saturating_add_unsigned(right));
-            self.y = self.y.min(origin.1.saturating_add_unsigned(bottom));
+            Self {
+                x: origin.0.saturating_add_unsigned(right / 2),
+                y: origin.1.saturating_add_unsigned(bottom / 2),
+            }
         }
-        self
     }
 }
 
+// Older windows.json files also stored user-resized dimensions and maximisation.
+// Keep the positions and ignore those fields now that the layouts are fixed.
 #[derive(Default, Serialize, Deserialize)]
 pub struct Windows {
     main: Option<Placement>,
     settings: Option<Placement>,
+    scale: Option<u16>,
 }
 impl Windows {
     fn slot(&mut self, label: &str) -> &mut Option<Placement> {
@@ -106,6 +111,31 @@ impl Windows {
             &mut self.settings
         }
     }
+    fn percent(&self) -> u16 {
+        self.scale.filter(|p| valid_scale(*p)).unwrap_or(100)
+    }
+}
+
+fn valid_scale(p: u16) -> bool {
+    (70..=150).contains(&p) && p.is_multiple_of(10)
+}
+
+fn layout(
+    base: (u32, u32),
+    dpi: f64,
+    requested: u16,
+    available: (u32, u32),
+) -> (u16, PhysicalSize<u32>) {
+    let fit = (available.0 as f64 / base.0 as f64).min(available.1 as f64 / base.1 as f64);
+    let percent = requested.min((fit * 100. / dpi).floor() as u16).max(1);
+    let ratio = dpi * f64::from(percent) / 100.;
+    (
+        percent,
+        PhysicalSize::new(
+            (base.0 as f64 * ratio).round() as u32,
+            (base.1 as f64 * ratio).round() as u32,
+        ),
+    )
 }
 
 pub fn init(app: &AppHandle, root: &Path, recovery: &mut Recovery) -> io::Result<()> {
@@ -121,78 +151,88 @@ pub fn init(app: &AppHandle, root: &Path, recovery: &mut Recovery) -> io::Result
 }
 
 pub fn restore(app: &AppHandle, label: &str) {
-    let Some(window) = app.get_webview_window(label).map(|w| w.as_ref().window()) else {
+    let Some(state) = app.try_state::<Mutex<Windows>>() else {
         return;
     };
-    let state = app.state::<Mutex<Windows>>();
-    let saved = *state.lock().unwrap().slot(label);
-    if let Some(p) = saved.filter(|p| p.width > 0 && p.height > 0) {
-        let monitors = window.available_monitors().unwrap_or_default();
-        let target = monitors
-            .into_iter()
-            .find(|m| {
-                let area = m.work_area();
-                p.fits_title(area.position.into(), area.size.into())
-            })
-            .or_else(|| window.primary_monitor().ok().flatten());
-        if let (Some(m), Ok(outer), Ok(inner)) = (target, window.outer_size(), window.inner_size())
-        {
-            let frame = (
-                outer.width.saturating_sub(inner.width),
-                outer.height.saturating_sub(inner.height),
-            );
+    let percent = state.lock().unwrap().percent();
+    let _ = resize(app, label, percent);
+}
+
+fn resize(app: &AppHandle, label: &str, percent: u16) -> tauri::Result<u16> {
+    let Some(window) = app.get_webview_window(label) else {
+        return Ok(percent);
+    };
+    let saved = *app.state::<Mutex<Windows>>().lock().unwrap().slot(label);
+    let pos = window.outer_position()?;
+    let position = saved.unwrap_or(Placement { x: pos.x, y: pos.y });
+    let monitor = window
+        .available_monitors()?
+        .into_iter()
+        .find(|m| {
             let area = m.work_area();
-            let rect = p.fit(area.position.into(), area.size.into(), frame);
-            let _ = window.set_position(PhysicalPosition::new(rect.x, rect.y));
-            let _ = window.set_size(PhysicalSize::new(rect.width, rect.height));
-            if p.maximized {
-                let _ = window.maximize();
-            }
+            position.fits_title(area.position.into(), area.size.into())
+        })
+        .or(window.primary_monitor()?);
+    let Some(m) = monitor else { return Ok(percent) };
+    let area = m.work_area();
+    let outer = window.outer_size()?;
+    let inner = window.inner_size()?;
+    let frame = (
+        outer.width.saturating_sub(inner.width),
+        outer.height.saturating_sub(inner.height),
+    );
+    let available = (
+        area.size.width.saturating_sub(frame.0),
+        area.size.height.saturating_sub(frame.1),
+    );
+    let base = if label == "main" {
+        (1100, 780)
+    } else {
+        (660, 670)
+    };
+    let (effective, size) = layout(base, m.scale_factor(), percent, available);
+    let point = position.fit(
+        area.position.into(),
+        area.size.into(),
+        (size.width + frame.0, size.height + frame.1),
+    );
+    if (pos.x, pos.y) != (point.x, point.y) {
+        window.set_position(PhysicalPosition::new(point.x, point.y))?;
+    }
+    if inner != size {
+        window.set_size(size)?;
+    }
+    window.set_zoom(f64::from(effective) / 100.)?;
+    Ok(effective)
+}
+
+#[tauri::command]
+pub async fn ui_scale(app: AppHandle, percent: Option<u16>) -> Result<(u16, u16), String> {
+    let state = app.state::<Mutex<Windows>>();
+    let previous = state.lock().unwrap().percent();
+    let requested = percent.unwrap_or(previous);
+    if !valid_scale(requested) {
+        return Err("Unsupported UI scale".into());
+    }
+    let effective = resize(&app, "main", requested).map_err(|e| e.to_string())?;
+    if percent.is_some() {
+        if let Err(e) = resize(&app, "settings", requested) {
+            let _ = resize(&app, "main", previous);
+            return Err(e.to_string());
         }
+        state.lock().unwrap().scale = Some(requested);
+        save(&app).map_err(|e| e.to_string())?;
     }
-    remember(&window);
+    Ok((requested, effective))
 }
 
-// Windows sends the move event before the framework updates its maximised
-// flag. Query the native state so the move cannot overwrite the restore bounds.
-#[cfg(windows)]
-fn maximized(window: &Window) -> Option<bool> {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{IsIconic, IsZoomed};
-    let hwnd = window.hwnd().ok()?.0;
-    // SAFETY: the handle belongs to the window processing this event.
-    unsafe { (IsIconic(hwnd) == 0).then(|| IsZoomed(hwnd) != 0) }
-}
-
-#[cfg(not(windows))]
-fn maximized(window: &Window) -> Option<bool> {
-    if window.is_minimized().ok()? {
-        return None;
-    }
-    window.is_maximized().ok()
-}
-
-// Keep the last normal bounds in memory, even when quitting from a maximised
-// or minimised window. Persist once at exit instead of on every resize.
 pub fn remember(window: &Window) {
     let Some(state) = window.try_state::<Mutex<Windows>>() else {
         return;
     };
-    let Some(maximized) = maximized(window) else {
-        return;
-    };
-    if maximized {
-        if let Some(p) = state.lock().unwrap().slot(window.label()) {
-            p.maximized = true;
-        }
-    } else if let (Ok(pos), Ok(size)) = (window.outer_position(), window.inner_size()) {
-        if size.width > 0 && size.height > 0 {
-            *state.lock().unwrap().slot(window.label()) = Some(Placement {
-                x: pos.x,
-                y: pos.y,
-                width: size.width,
-                height: size.height,
-                maximized: false,
-            });
+    if matches!(window.is_minimized(), Ok(false)) {
+        if let Ok(pos) = window.outer_position() {
+            *state.lock().unwrap().slot(window.label()) = Some(Placement { x: pos.x, y: pos.y });
         }
     }
 }
@@ -222,22 +262,27 @@ mod tests {
         }
     }
     #[test]
-    fn reposition_after_monitor_removal() {
-        let saved = Placement {
-            x: -1740,
-            y: 100,
-            width: 1100,
-            height: 780,
-            maximized: true,
-        };
-        assert_eq!(saved.fit((-1920, 0), (1920, 1080), (16, 40)), saved);
-        let restored = saved.fit((0, 0), (1024, 768), (16, 40));
+    fn restores_old_positions_and_fits_both_dimensions() {
+        let old: Windows = serde_json::from_str(
+            r#"{"main":{"x":-1740,"y":100,"width":1400,"height":940,"maximized":true}}"#,
+        )
+        .unwrap();
+        assert_eq!(old.percent(), 100);
+        let p = old.main.unwrap();
+        assert_eq!(p.fit((-1920, 0), (1920, 1080), (1116, 820)), p);
         assert_eq!(
-            (restored.x, restored.y, restored.width, restored.height),
-            (0, 0, 1008, 728)
+            p.fit((0, 0), (1920, 1080), (1116, 820)),
+            Placement { x: 402, y: 130 }
         );
-        assert!(restored.maximized);
-        assert_eq!(saved.fit((0, 0), (1920, 1080), (16, 40)).x, 402);
+        assert_eq!(
+            layout((1100, 780), 1.25, 120, (1920, 1200)),
+            (120, PhysicalSize::new(1650, 1170))
+        );
+        assert_eq!(
+            layout((1100, 780), 1., 150, (1024, 710)),
+            (91, PhysicalSize::new(1001, 710))
+        );
+        assert!(!valid_scale(0) && !valid_scale(125) && valid_scale(150));
     }
     #[test]
     fn malformed_files_are_preserved_but_unreadable_paths_are_not_replaced() {

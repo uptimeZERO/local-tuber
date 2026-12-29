@@ -7,7 +7,7 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.6.2**
+**Windows x64 preview · 0.6.3**
 
 Meet **Pixel**, Local Tuber’s headset-wearing cat and mascot. Use Pixel’s artwork or bring your own. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
@@ -21,9 +21,9 @@ That felt like a lot to ask for something so simple. So I built Local Tuber. I w
 
 ## Get started
 
-On your first launch, the setup guide walks you through artwork, audio, speech detection and adding a browser source. Follow along in the app or choose **Skip guide**. Select **?** beside Settings to reopen it anytime. Upgrading keeps the guide closed.
+On your first launch, the setup guide walks you through artwork, audio, speech detection and adding a browser source. Follow the highlighted controls or choose **Skip guide**. Select **?** beside Settings to reopen it anytime. Upgrading keeps the guide closed.
 
-1. Run `Local Tuber_0.6.2_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.6.3_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. Under the preview, choose **Replace** for each pose or keep the built-in cat. Select **Test speaking** to check the second pose.
 4. When you see **Server online**, select **Copy overlay URL**.
@@ -36,7 +36,7 @@ If your browser source was open during the upgrade, refresh it once to load the 
 
 The desktop controls respect your system’s reduced motion preference. You can adjust avatar motion separately under **Effects**.
 
-Opening Local Tuber again brings the existing window forward. The main window and Settings remember their size and position between sessions. If you close the main window while a browser source is connected, choose **Cancel** to keep the overlay running or **Quit** to disconnect it. This warning detects a connected overlay even when you are offline.
+Opening Local Tuber again brings the existing window forward. To change the size of both windows, open **Settings** and choose **UI scale** at the bottom. Choose 70% to 150% in 10% steps. The windows keep their proportions and scale down as needed to fit your display. Local Tuber remembers your choice and window positions. The browser source stays the same size. If you close the main window while a browser source is connected, choose **Cancel** to keep the overlay running or **Quit** to disconnect it. This warning detects a connected overlay even when you are offline.
 
 ## Add your artwork
 
@@ -202,7 +202,7 @@ Editing a custom effect preset updates every global preset that uses it. Choose 
 2. Tick **Mic** on that row and set **Influence** to **+20%**. Each slider has its own influence amount. Time controls add milliseconds.
 3. Select **Test speaking** and move **Test mic level**. Shake rises from 20% at silence to 30% at half level and 40% at full level. Use **Test idle** and **Test active** to try both transitions. These test controls affect only the preview. Edits to effects still appear live.
 
-Local Tuber adds the selected share of the input level to the base value, up to the control’s maximum. **Mic calibration** maps −60 dB to 0% and −10 dB to 100% by default. If you rarely reach full strength, lower the 100% setting to your usual loud speaking level. This works with either audio source and leaves speech detection unchanged.
+Open **How mic influence works** in Effects for a quick example. Local Tuber adds the selected share of the input level to the base value, up to the control’s maximum. **Mic calibration** maps −60 dB to 0% and −10 dB to 100% by default. If you rarely reach full strength, lower the 100% setting to your usual loud speaking level. This works with either audio source and leaves speech detection unchanged.
 
 Idle and Active follow the current level. The transition into Active uses the level when speech starts. The return to Idle uses the highest level reached during that speaking period, so the pause before returning to idle won’t erase the effect.
 

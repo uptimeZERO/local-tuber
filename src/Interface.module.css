@@ -53,6 +53,7 @@ dialog:not([open]) {
   visibility: hidden;
 }
 .reveal[inert] > div {
+  /* Hidden rows must not add four pixels to the scrollable area. */
   overflow: clip;
 }
 
@@ -89,7 +90,7 @@ dialog:not([open]) {
       opacity 160ms ease,
       visibility 190ms;
   }
-  .reveal > div {
+  .reveal:not([inert]) > div {
     overflow: clip;
     overflow-clip-margin: 4px;
   }

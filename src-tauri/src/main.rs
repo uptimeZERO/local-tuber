@@ -176,7 +176,11 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| match event {
-            WindowEvent::Moved(_) | WindowEvent::Resized(_) => lifecycle::remember(window),
+            WindowEvent::Moved(_) => lifecycle::remember(window),
+            WindowEvent::ScaleFactorChanged { .. } => {
+                lifecycle::remember(window);
+                lifecycle::restore(window.app_handle(), window.label());
+            }
             WindowEvent::CloseRequested { api, .. } => {
                 lifecycle::remember(window);
                 if window.label() == "main" && protect_close(window) {
@@ -192,6 +196,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             lifecycle::startup_notices,
+            lifecycle::ui_scale,
             quit,
             control::integrations,
             control::test_control,

@@ -1,9 +1,15 @@
 import { useEffect, useState, useRef, ViewTransition } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ActionBuilder } from "./ActionBuilder";
-import { Integrations } from "./Integrations";
-import { Segments, navigate, Reveal, useConfirmation } from "./Interface";
-import { presetChoices as choices, useLibrary, type Binding, type View } from "./Library";
+import { Integrations, type Access } from "./Integrations";
+import { Carousel, Segments, navigate, Reveal, useConfirmation } from "./Interface";
+import {
+  presetChoices as choices,
+  useLibrary,
+  type Library,
+  type Binding,
+  type View,
+} from "./Library";
 import css from "./Settings.module.css";
 
 export function SettingsButton({ report }: { report: (message: string) => void }) {
@@ -58,26 +64,85 @@ const keys = [
   ...Array.from({ length: 10 }, (_, i) => "Numpad" + i),
 ];
 
+function ScaleControl() {
+  const [scale, setScale] = useState<[number, number]>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function apply(percent?: number) {
+    setBusy(true);
+    try {
+      setScale(await invoke<[number, number]>("ui_scale", { percent: percent ?? null }));
+      setError("");
+    } catch {
+      setError("Could not apply the UI scale.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    void apply();
+  }, []);
+  return (
+    <div className={css.scale}>
+      <span role="status">
+        {error || (scale && scale[0] !== scale[1] ? "Main window fits at " + scale[1] + "%" : "")}
+      </span>
+      <label>
+        UI scale
+        <select
+          aria-label="UI scale"
+          disabled={busy}
+          value={scale?.[0] ?? 100}
+          onChange={(e) => void apply(+e.target.value)}
+        >
+          {[70, 80, 90, 100, 110, 120, 130, 140, 150].map((size) => (
+            <option key={size} value={size}>
+              {size}%
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
 export function Settings() {
   const [page, setPage] = useState(0);
+  // Have the actual content ready when the carousel captures its incoming view.
+  const library = useLibrary();
+  const [access, setAccess] = useState<Access>();
+  const [problem, report] = useState("");
+  useEffect(() => {
+    void invoke<Access>("integrations", { change: { type: "read" } })
+      .then(setAccess)
+      .catch((e) => report(String(e)));
+  }, []);
   return (
     <main className={css.settings}>
       <Segments
         items={["Hotkeys", "Integrations", "Action builder"]}
         index={page}
-        select={(index) => navigate(() => setPage(index))}
+        select={(index) => navigate(() => setPage(index), index - page)}
       />
-      <ViewTransition name="preferences">
-        <section>
-          {page === 0 ? <Hotkeys /> : page === 1 ? <Integrations /> : <ActionBuilder />}
+      <Carousel>
+        <section key={page}>
+          {page === 0 ? (
+            <Hotkeys library={library} />
+          ) : !access ? (
+            <p role="status">{problem || "Loading clients..."}</p>
+          ) : page === 1 ? (
+            <Integrations access={access} update={setAccess} />
+          ) : (
+            <ActionBuilder access={access} library={library} />
+          )}
         </section>
-      </ViewTransition>
+      </Carousel>
+      <ScaleControl />
     </main>
   );
 }
 
-function Hotkeys() {
-  const { view, error, report, accept } = useLibrary();
+function Hotkeys({ library }: { library: Library }) {
+  const { view, error, report, accept } = library;
   const [busy, setBusy] = useState(false);
   const [editing, edit] = useState<{ original?: string; value: Binding }>();
   const [problem, warn] = useState("");

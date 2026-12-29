@@ -17,6 +17,36 @@ try {
   assert.ok(page, "Settings did not open");
   page.setDefaultTimeout(10000);
   const button = (name) => page.getByRole("button", { name, exact: true });
+  const scale = page.getByLabel("UI scale");
+  const ready = async () =>
+    page.waitForFunction(() => document.querySelector("select[aria-label='UI scale']:enabled"));
+  await ready();
+  const originalScale = await scale.inputValue();
+  async function resize(value) {
+    await scale.selectOption(value);
+    await page.waitForFunction(
+      (expected) =>
+        document.querySelector("select[aria-label='UI scale']:enabled")?.value === expected,
+      value,
+    );
+  }
+  try {
+    await resize(originalScale === "80" ? "90" : "80");
+    for (const [win, width, height] of [
+      [page, 660, 670],
+      [main, 1100, 780],
+    ]) {
+      await win.waitForFunction(
+        ([w, h]) =>
+          Math.abs(innerWidth - w) <= 2 &&
+          Math.abs(innerHeight - h) <= 2 &&
+          document.documentElement.scrollHeight <= innerHeight + 1,
+        [width, height],
+      );
+    }
+  } finally {
+    await resize(originalScale);
+  }
   await button("Integrations").click();
   const enabled = page.getByLabel("Enable integrations");
   await page.getByText("Clients (0)", { exact: true }).waitFor();

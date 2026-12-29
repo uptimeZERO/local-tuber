@@ -22,9 +22,12 @@
   border-radius: 50%;
 }
 .settings {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   max-width: 780px;
   margin: auto;
-  padding: 24px 26px;
+  padding: 20px 22px 14px;
   font-size: 14px;
 }
 .settings h1 {
@@ -190,7 +193,34 @@
   }
 }
 
+.scale {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.scale label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.scale select {
+  padding-block: 6px;
+  width: 98px;
+}
+.scale span {
+  color: #ced7e1;
+  font-size: 13px;
+}
 .settings section {
+  display: block;
+  height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 4px 10px 8px 4px;
   line-height: 1.45;
 }
 .settings section h1 {

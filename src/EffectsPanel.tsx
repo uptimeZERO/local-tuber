@@ -469,6 +469,34 @@ export function EffectsPanel({ library, signal }: { library: Library; signal: Si
           Reset state
         </button>
       </div>
+      <details className={css.explainer}>
+        <summary>How mic influence works</summary>
+        <p>
+          Tick <b>Mic</b> beside a control to add a boost as your voice gets louder. The influence
+          slider sets the largest boost. Each control has its own limit.
+        </p>
+        <p>
+          For example, start with <b>20% shake</b> and add <b>20% influence</b>.
+        </p>
+        <dl>
+          <div>
+            <dt>Quiet</dt>
+            <dd>20%</dd>
+          </div>
+          <div>
+            <dt>Half level</dt>
+            <dd>30%</dd>
+          </div>
+          <div>
+            <dt>Loud</dt>
+            <dd>40%</dd>
+          </div>
+        </dl>
+        <p>
+          Set quiet and loud in <b>Mic calibration</b> below. Use <b>Test speaking</b> and move the
+          test mic slider to try it privately.
+        </p>
+      </details>
       {reset.dialog}
       <Reveal show={!local.motion}>
         <p>Motion, fades and mic influence are paused. Base appearance settings still apply.</p>

@@ -22,6 +22,28 @@ try {
     assert.equal(caret[2], true);
     assert.ok(caret[1].includes(caret[0]));
   }
+  const layout = await page.evaluate(() => {
+    const header = document.querySelector("header");
+    const preview = document.querySelector("main > section > div");
+    const panel = document.querySelector("aside");
+    return {
+      horizontal: document.documentElement.scrollWidth - innerWidth,
+      vertical: document.documentElement.scrollHeight - innerHeight,
+      imbalance: Math.abs(
+        preview.getBoundingClientRect().left + panel.getBoundingClientRect().right - innerWidth,
+      ),
+      chrome: getComputedStyle(header).userSelect,
+      field: getComputedStyle(document.querySelector('[aria-label="Overlay URL"]')).userSelect,
+    };
+  });
+  assert.ok(layout.imbalance < 1 && layout.horizontal <= 1 && layout.vertical <= 1);
+  assert.equal(layout.chrome, "none");
+  assert.equal(layout.field, "text");
+  assert.ok(
+    await page
+      .locator("main > section > div")
+      .evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+  );
   const note = page.getByText(/PNG, GIF, WebP/);
   assert.ok(await note.evaluate((el) => el.scrollHeight <= el.clientHeight));
   const help = page.getByRole("button", { name: "Setup guide" });
@@ -30,10 +52,15 @@ try {
   if (process.env.TUBER_FRESH_PROFILE) await guide.waitFor();
   else if (!(await guide.isVisible())) await help.click();
   await guide.getByText(/Choose your artwork/).waitFor();
+  const marked = (name) => page.locator('[data-guided][data-target="' + name + '"]');
+  await marked("preview").waitFor();
+  assert.equal(await marked("artwork").count(), 2);
   await page.getByRole("tab", { name: "Effects" }).click();
   await stepButton("Next").click();
   await page.getByRole("tabpanel", { name: "Audio" }).waitFor();
   await guide.getByText(/Connect your voice/).waitFor();
+  await marked("source").waitFor();
+  await marked("capture").waitFor();
   await stepButton("Next").click();
   await guide.getByText(/Tune speech detection/).waitFor();
   await stepButton("Back").click();
@@ -42,8 +69,10 @@ try {
   await guide.getByText(/Tune speech detection/).waitFor();
   await stepButton("Next").click();
   await guide.getByText(/Local file/).waitFor();
+  await marked("copy").waitFor();
   await stepButton("Finish").click();
   await guide.waitFor({ state: "hidden" });
+  assert.equal(await page.locator("[data-guided]").count(), 0);
   assert.ok(await help.evaluate((el) => el === document.activeElement));
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await help.press("Enter");
@@ -112,6 +141,12 @@ try {
       "0px",
     );
   }
+  const backward = () => page.locator("aside[data-page]").getAttribute("data-backward");
+  assert.equal(await backward(), "true");
+  const explain = page.getByText("How mic influence works", { exact: true });
+  await explain.click();
+  await page.getByText("Half level", { exact: true }).waitFor();
+  await explain.click();
   for (const name of ["Active → Idle", "Idle → Active", "Active", "Idle", "Active"]) {
     await page.getByRole("button", { name, exact: true }).click();
     await page.getByRole("button", { name, exact: true, pressed: true }).waitFor();
@@ -120,6 +155,7 @@ try {
   await page.getByRole("tabpanel", { name: "Audio" }).waitFor();
   await tab("Effects").click();
   await page.getByRole("tabpanel", { name: "Effects" }).waitFor();
+  assert.equal(await backward(), "false");
   assert.equal(
     await page.getByRole("button", { name: "Active", exact: true }).getAttribute("aria-pressed"),
     "true",

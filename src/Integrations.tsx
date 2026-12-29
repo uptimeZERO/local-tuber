@@ -12,8 +12,14 @@ export type Access = {
   token: string | null;
 };
 
-export function Integrations() {
-  const [access, setAccess] = useState<Access>();
+export function Integrations({
+  access,
+  update,
+}: {
+  access: Access;
+  update: (value: Access) => void;
+}) {
+  const [token, setToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, report] = useState("");
   const [copy, setCopy] = useState("Copy token");
@@ -21,19 +27,17 @@ export function Integrations() {
   const name = useRef<HTMLInputElement>(null);
   const confirm = useConfirmation(error, () => report(""));
   useEffect(() => {
-    void invoke<Access>("integrations", { change: { type: "read" } })
-      .then(setAccess)
-      .catch((e) => report(String(e)));
-  }, []);
-  useEffect(() => {
-    if (access?.token) dialog.current?.showModal();
-  }, [access?.token]);
+    if (token) dialog.current?.showModal();
+  }, [token]);
   async function change(change: Record<string, unknown>) {
     setBusy(true);
     try {
       const next = await invoke<Access>("integrations", { change });
       report("");
-      navigate(() => setAccess(next));
+      navigate(() => {
+        update({ ...next, token: null });
+        setToken(next.token);
+      });
       if (change.type === "revoke") name.current?.focus();
       return true;
     } catch (e) {
@@ -43,7 +47,6 @@ export function Integrations() {
       setBusy(false);
     }
   }
-  if (!access) return <p role="status">{error || "Loading clients…"}</p>;
   return (
     <>
       <div className={css.heading}>
@@ -145,7 +148,7 @@ export function Integrations() {
         className={css.token}
         aria-labelledby="token-heading"
         onClose={() => {
-          setAccess({ ...access, token: null });
+          setToken(null);
           setCopy("Copy token");
           name.current?.focus();
         }}
@@ -156,12 +159,12 @@ export function Integrations() {
           stream overlays.
         </p>
         <label htmlFor="token">Access token</label>
-        <input id="token" readOnly value={access.token ?? ""} onFocus={(e) => e.target.select()} />
+        <input id="token" readOnly value={token ?? ""} onFocus={(e) => e.target.select()} />
         <div className={css.buttons}>
           <button
             onClick={async () => {
               try {
-                await navigator.clipboard.writeText(access.token!);
+                await navigator.clipboard.writeText(token!);
                 setCopy("Copied");
               } catch {
                 setCopy("Select and copy manually");

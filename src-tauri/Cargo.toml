@@ -1,6 +1,6 @@
 [package]
 name = "local-tuber"
-version = "0.6.2"
+version = "0.6.3"
 edition = "2021"
 authors = ["Local Tuber contributors"]
 description = "Animate a local browser overlay with your voice"
@@ -33,9 +33,6 @@ tempfile = "3"
 keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
 tower = { version = "0.5", features = ["util"] }
 tauri-plugin-global-shortcut = "2"
-
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

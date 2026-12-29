@@ -52,10 +52,12 @@ export function Carousel({ children }: { children: ReactNode }) {
 
 export function Segments({
   items,
+  targets,
   index,
   select,
 }: {
   items: readonly string[];
+  targets?: readonly (string | undefined)[];
   index: number;
   select: (index: number) => void;
 }) {
@@ -83,6 +85,7 @@ export function Segments({
       {items.map((label, i) => (
         <button
           key={label}
+          data-target={targets?.[i]}
           aria-pressed={i === index}
           onClick={() => {
             if (i !== index) select(i);

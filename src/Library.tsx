@@ -357,6 +357,7 @@ export function Artwork({ library }: { library: Library }) {
                 <div className={css.tools}>
                   <button
                     disabled={!!busy}
+                    data-target="artwork"
                     aria-label={(url ? "Replace " : "Add ") + slot}
                     onClick={() => void pick(slot)}
                   >

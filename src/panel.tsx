@@ -91,7 +91,18 @@ function Panel() {
   const [testing, test] = useState(false);
   const [testActive, setTestActive] = useState(true);
   const [speaking, setSpeaking] = useState(false);
-  const [page, setPage] = useState<(typeof tabs)[number]>("audio");
+  type Page = (typeof tabs)[number];
+  const [{ page, backward }, select] = useState<{ page: Page; backward: boolean }>({
+    page: "audio",
+    backward: false,
+  });
+  function setPage(next: Page) {
+    select((prev) =>
+      prev.page === next
+        ? prev
+        : { page: next, backward: tabs.indexOf(next) < tabs.indexOf(prev.page) },
+    );
+  }
   const [guide, setGuide] = useState(false);
   const [step, setStep] = useState(0);
   const help = useRef<HTMLButtonElement>(null);
@@ -167,7 +178,7 @@ function Panel() {
     setTimeout(() => setCopy("Copy overlay URL"), 2500);
   }
   return (
-    <main>
+    <main className={css.desktop}>
       <header>
         <div className={css.logo} aria-hidden="true">
           <i />
@@ -181,7 +192,7 @@ function Panel() {
         <span role="status" className={error ? css.error : css.status}>
           {error ? "Server offline" : url ? "Server online" : "Starting…"}
         </span>
-        <button disabled={!url || !!error} onClick={copyUrl}>
+        <button data-target="copy" disabled={!url || !!error} onClick={copyUrl}>
           {copy}
         </button>
         <button
@@ -212,6 +223,8 @@ function Panel() {
       <Lifecycle setGuide={setGuide} />
       <SetupGuide
         open={guide}
+        audioVisible={page === "audio"}
+        character={library.current?.id}
         step={step}
         change={changeStep}
         testing={testing}
@@ -257,6 +270,7 @@ function Panel() {
               }}
             />
             <button
+              data-target="preview"
               className={css.preview}
               aria-pressed={testing}
               onClick={() => {
@@ -296,7 +310,11 @@ function Panel() {
               value={url}
               onFocus={(event) => event.target.select()}
             />
-            {error && <button onClick={() => refresh(true)}>Retry server</button>}
+            {error && (
+              <button data-target="retry" onClick={() => refresh(true)}>
+                Retry server
+              </button>
+            )}
           </div>
           <Reveal show={!!error}>
             <p role="alert" className={css.error}>
@@ -311,6 +329,7 @@ function Panel() {
             >
               <label htmlFor="server-port">Overlay port</label>
               <input
+                data-target="retry"
                 id="server-port"
                 type="number"
                 min="1"
@@ -326,7 +345,7 @@ function Panel() {
             <p role="status">Copy the new overlay URL into your browser source.</p>
           </Reveal>
         </div>
-        <aside className={css.settings} data-page={page}>
+        <aside className={css.settings} data-page={page} data-backward={backward}>
           <div role="tablist" aria-label="Settings" className={css.pageTabs}>
             {tabs.map((id, index) => (
               <button

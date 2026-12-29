@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { presetChoices, useLibrary, type Binding } from "./Library";
+import { presetChoices, type Library, type Binding } from "./Library";
 import type { Access } from "./Integrations";
 import { navigate, Reveal, Segments, useConfirmation } from "./Interface";
 import css from "./Settings.module.css";
@@ -50,11 +50,10 @@ function CopyField({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function ActionBuilder() {
-  const { view, error } = useLibrary();
-  const [access, setAccess] = useState<Access>();
+export function ActionBuilder({ access, library }: { access: Access; library: Library }) {
+  const { view, error } = library;
   const [problem, report] = useState("");
-  const [clientId, chooseClient] = useState("");
+  const [clientId, chooseClient] = useState(access.clients[0]?.id ?? "");
   const [op, setOp] = useState<Operation>("start");
   const [kind, setKind] = useState<Kind>("character");
   const [id, choose] = useState<string>();
@@ -66,15 +65,7 @@ export function ActionBuilder() {
   const [result, show] = useState("");
   const [busy, wait] = useState(false);
   const confirm = useConfirmation(problem);
-  useEffect(() => {
-    void invoke<Access>("integrations", { change: { type: "read" } })
-      .then((a) => {
-        setAccess(a);
-        chooseClient(a.clients[0]?.id ?? "");
-      })
-      .catch((e) => report(String(e)));
-  }, []);
-  if (!access || !view) return <p role="status">{problem || error || "Loading action builder…"}</p>;
+  if (!view) return <p role="status">{problem || error || "Loading action builder…"}</p>;
   const client = access.clients.find((c) => c.id === clientId);
   const presets = presetChoices(view, kind);
   const selected = id === undefined ? presets[0] : presets.find((p) => (p.id ?? "") === id);
