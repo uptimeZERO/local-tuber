@@ -1,6 +1,7 @@
 const select = (files, commands) => {
   const paths = files.filter(
     (f) =>
+      !f.endsWith("PNGTuber-Plan.md") &&
       !/(^|[/\\])(gen|dist|overlay-dist|target|node_modules|bindings|generated)[/\\]|(package-lock|npm-shrinkwrap)\.json$/.test(
         f,
       ),
