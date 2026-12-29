@@ -551,9 +551,32 @@ main > div p.error {
 .gallery .thumb {
   margin: 0 auto 7px;
 }
-.address label {
-  white-space: nowrap;
+.portRecovery {
+  border: 1px solid #68434a;
+  background: #281c24;
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-size: 14px;
 }
+.portRecovery p {
+  color: #ffb6b5;
+  font-weight: 600;
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.portRecovery > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(85px, 1fr) auto auto;
+  gap: 12px;
+}
+.portRecovery button {
+  padding: 9px 12px;
+}
+.portRecovery input {
+  font-variant-numeric: tabular-nums;
+}
+
 .tools button {
   background: transparent;
   color: #a2e6ea;
@@ -706,9 +729,26 @@ dialog .actions {
 }
 [data-guided] {
   box-shadow:
-    0 0 0 2px #101219,
-    0 0 0 4px var(--audio),
-    0 0 14px 3px #00ffff35;
+    0 0 0 2px var(--audio),
+    0 0 12px 2px #00ffff54;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-guided] {
+    animation: guide-pulse 1.8s ease-in-out infinite;
+  }
+  @keyframes guide-pulse {
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 0 transparent,
+        0 0 3px 0 #00ffff14;
+    }
+    50% {
+      box-shadow:
+        0 0 0 1px var(--audio),
+        0 0 14px 4px #00ffff91;
+    }
+  }
 }
 [data-guided]:disabled {
   opacity: 0.78;

@@ -78,6 +78,15 @@ try {
   await help.press("Enter");
   await guide.waitFor();
   await page.waitForFunction(() => document.activeElement === document.querySelector("#setup h2"));
+  const pulse = () =>
+    marked("preview").evaluate((el) =>
+      el.getAnimations().some((a) => a.effect.getTiming().iterations === Infinity),
+    );
+  assert.ok(await pulse());
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.equal(await pulse(), false);
+  assert.notEqual(await marked("preview").evaluate((el) => getComputedStyle(el).boxShadow), "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page
     .evaluate(async () => {
       const reveal = document.querySelector("#setup > div");

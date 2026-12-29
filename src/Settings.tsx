@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, ViewTransition } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { ActionBuilder } from "./ActionBuilder";
 import { Integrations, type Access } from "./Integrations";
@@ -64,7 +65,8 @@ const keys = [
   ...Array.from({ length: 10 }, (_, i) => "Numpad" + i),
 ];
 
-function ScaleControl() {
+function SettingsFooter() {
+  const [version, setVersion] = useState("");
   const [scale, setScale] = useState<[number, number]>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -81,9 +83,38 @@ function ScaleControl() {
   }
   useEffect(() => {
     void apply();
+    void getVersion()
+      .then(setVersion)
+      .catch(() => setError("Version unavailable."));
   }, []);
   return (
-    <div className={css.scale}>
+    <footer className={css.scale}>
+      <div className={css.credit}>
+        <strong>Local Tuber {version && "v" + version}</strong>
+        <a
+          href="https://github.com/uptimeZERO/local-tuber"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Developed by uptimeZERO_ (open Local Tuber on GitHub)"
+          onClick={(event) => {
+            event.preventDefault();
+            void invoke("open_project").catch(() => setError("Could not open GitHub."));
+          }}
+        >
+          Developed by uptimeZERO_
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            aria-hidden="true"
+          >
+            <path d="M4 12 13 3M5 3h8v8" />
+          </svg>
+        </a>
+      </div>
       <span role="status">
         {error || (scale && scale[0] !== scale[1] ? "Main window fits at " + scale[1] + "%" : "")}
       </span>
@@ -102,7 +133,7 @@ function ScaleControl() {
           ))}
         </select>
       </label>
-    </div>
+    </footer>
   );
 }
 export function Settings() {
@@ -136,7 +167,7 @@ export function Settings() {
           )}
         </section>
       </Carousel>
-      <ScaleControl />
+      <SettingsFooter />
     </main>
   );
 }

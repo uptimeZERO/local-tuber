@@ -155,13 +155,20 @@ function Panel() {
   const [copy, setCopy] = useState("Copy overlay URL");
   const [port, setPort] = useState("");
   const [changed, setChanged] = useState(false);
+  const overlayField = useRef<HTMLInputElement>(null);
+  const recovery = useRef<HTMLFormElement>(null);
   function refresh(retry = false, requested?: number) {
     invoke<Status>("status", { retry, port: requested ?? null })
       .then(([address, problem]) => {
         setUrl(address);
         setError(problem);
         if (!retry) setPort(new URL(address).port);
-        if (requested && !problem) setChanged(true);
+        if (retry && !problem) {
+          setChanged(!!requested && address !== url);
+          if (recovery.current?.contains(document.activeElement)) {
+            requestAnimationFrame(() => overlayField.current?.focus());
+          }
+        }
       })
       .catch(() => setError("Can't reach the desktop app. Open Local Tuber to try again."));
   }
@@ -303,42 +310,50 @@ function Panel() {
             </div>
           </Reveal>
           <Artwork key={library.current?.id} library={library} />
-          <div className={css.address}>
-            <input
-              readOnly
-              aria-label="Overlay URL"
-              value={url}
-              onFocus={(event) => event.target.select()}
-            />
-            {error && (
-              <button data-target="retry" onClick={() => refresh(true)}>
-                Retry server
-              </button>
-            )}
-          </div>
+          <Reveal show={!!url && !error}>
+            <div className={css.address}>
+              <input
+                ref={overlayField}
+                readOnly
+                aria-label="Overlay URL"
+                value={error ? "" : url}
+                onFocus={(event) => event.target.select()}
+              />
+            </div>
+          </Reveal>
           <Reveal show={!!error}>
-            <p role="alert" className={css.error}>
-              {error}
-            </p>
             <form
-              className={css.address}
+              ref={recovery}
+              className={css.portRecovery}
+              aria-label="Restore overlay server"
               onSubmit={(e) => {
                 e.preventDefault();
                 refresh(true, +port);
               }}
             >
-              <label htmlFor="server-port">Overlay port</label>
-              <input
-                data-target="retry"
-                id="server-port"
-                type="number"
-                min="1"
-                max="65535"
-                required
-                value={port}
-                onChange={(e) => setPort(e.target.value)}
-              />
-              <button>Save port and retry</button>
+              <p role="alert">{error}</p>
+              <div>
+                <label htmlFor="server-port">Overlay port</label>
+                <input
+                  data-target="retry"
+                  id="server-port"
+                  type="number"
+                  min="1"
+                  max="65535"
+                  required
+                  value={port}
+                  onChange={(e) => setPort(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className={css.secondary}
+                  data-target="retry"
+                  onClick={() => refresh(true)}
+                >
+                  Retry server
+                </button>
+                <button data-target="retry">Save port and retry</button>
+              </div>
             </form>
           </Reveal>
           <Reveal show={changed}>

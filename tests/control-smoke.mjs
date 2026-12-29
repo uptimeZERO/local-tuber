@@ -17,6 +17,10 @@ try {
   assert.ok(page, "Settings did not open");
   page.setDefaultTimeout(10000);
   const button = (name) => page.getByRole("button", { name, exact: true });
+  const footer = page.locator("footer");
+  await footer.getByText(/^Local Tuber v\d+\.\d+\.\d+/).waitFor();
+  const project = footer.getByRole("link", { name: /Developed by uptimeZERO_/ });
+  assert.equal(await project.getAttribute("href"), "https://github.com/uptimeZERO/local-tuber");
   const scale = page.getByLabel("UI scale");
   const ready = async () =>
     page.waitForFunction(() => document.querySelector("select[aria-label='UI scale']:enabled"));

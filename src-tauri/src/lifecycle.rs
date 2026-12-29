@@ -230,7 +230,8 @@ pub fn remember(window: &Window) {
     let Some(state) = window.try_state::<Mutex<Windows>>() else {
         return;
     };
-    if matches!(window.is_minimized(), Ok(false)) {
+    // Ignore moves during hidden construction so centring cannot replace saved coordinates.
+    if matches!(window.is_visible(), Ok(true)) && matches!(window.is_minimized(), Ok(false)) {
         if let Ok(pos) = window.outer_position() {
             *state.lock().unwrap().slot(window.label()) = Some(Placement { x: pos.x, y: pos.y });
         }

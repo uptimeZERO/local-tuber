@@ -201,6 +201,23 @@
   padding-top: 12px;
   margin-top: 12px;
 }
+.credit {
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.credit a {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--audio);
+  text-decoration: none;
+}
+.credit a:hover,
+.credit a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .scale label {
   display: flex;
   align-items: center;

@@ -39,7 +39,13 @@ impl AppState {
             }) {
             Ok(l) => l,
             Err(e) => {
-                *status = Err(format!("Cannot open port {port}. {e}"));
+                *status = Err(match e.kind() {
+                    std::io::ErrorKind::AddrInUse => format!("Port {port} is already in use."),
+                    std::io::ErrorKind::PermissionDenied => {
+                        format!("Access to port {port} was denied.")
+                    }
+                    _ => format!("Could not open port {port}. {e}"),
+                });
                 return;
             }
         };
@@ -108,6 +114,12 @@ fn protect_close(window: &tauri::Window) -> bool {
     foreground(window);
     let _ = window.emit_to("main", "confirm-quit", ());
     true
+}
+
+// Only the project link is exposed to the desktop. No arbitrary URLs or paths.
+#[tauri::command]
+async fn open_project() -> Result<(), String> {
+    open::that("https://github.com/uptimeZERO/local-tuber").map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -197,6 +209,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             lifecycle::startup_notices,
             lifecycle::ui_scale,
+            open_project,
             quit,
             control::integrations,
             control::test_control,

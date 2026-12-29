@@ -302,6 +302,7 @@ pub async fn open_settings(app: AppHandle) -> Result<(), String> {
     .resizable(false)
     .maximizable(false)
     .background_color(tauri::window::Color(16, 18, 25, 255))
+    .visible(false)
     .center();
     // Both windows share a WebView2 profile and must use identical browser arguments.
     #[cfg(windows)]
@@ -315,9 +316,10 @@ pub async fn open_settings(app: AppHandle) -> Result<(), String> {
         Some(args) => builder.additional_browser_args(args),
         None => builder,
     };
-    builder.build().map_err(|e| e.to_string())?;
+    let window = builder.build().map_err(|e| e.to_string())?;
     crate::lifecycle::restore(&app, "settings");
-    Ok(())
+    window.show().map_err(|e| e.to_string())?;
+    window.set_focus().map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

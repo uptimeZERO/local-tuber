@@ -7,7 +7,7 @@ Local Tuber adds a transparent avatar to your stream without a webcam. Add it as
   <img src="src/speaking.svg" width="180" alt="The same cat speaking">
 </p>
 
-**Windows x64 preview · 0.6.3**
+**Windows x64 preview · 0.6.4**
 
 Meet **Pixel**, Local Tuber’s headset-wearing cat and mascot. Use Pixel’s artwork or bring your own. Local Tuber switches between idle and speaking poses using a microphone, a virtual input such as VoiceMeeter, or an OBS Studio audio source.
 
@@ -21,9 +21,9 @@ That felt like a lot to ask for something so simple. So I built Local Tuber. I w
 
 ## Get started
 
-On your first launch, the setup guide walks you through artwork, audio, speech detection and adding a browser source. Follow the highlighted controls or choose **Skip guide**. Select **?** beside Settings to reopen it anytime. Upgrading keeps the guide closed.
+On your first launch, the setup guide walks you through artwork, audio, speech detection and adding a browser source. Follow the glowing controls or choose **Skip guide**. Select **?** beside Settings to reopen it anytime. Upgrading keeps the guide closed.
 
-1. Run `Local Tuber_0.6.3_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
+1. Run `Local Tuber_0.6.4_x64-setup.exe` and open **Local Tuber** from your desktop. The preview installer is unsigned.
 2. Select **Microphone**, choose your input and click **Start capture**. Allow microphone access if prompted. Speak and check that the meter moves.
 3. Under the preview, choose **Replace** for each pose or keep the built-in cat. Select **Test speaking** to check the second pose.
 4. When you see **Server online**, select **Copy overlay URL**.
@@ -36,7 +36,7 @@ If your browser source was open during the upgrade, refresh it once to load the 
 
 The desktop controls respect your system’s reduced motion preference. You can adjust avatar motion separately under **Effects**.
 
-Opening Local Tuber again brings the existing window forward. To change the size of both windows, open **Settings** and choose **UI scale** at the bottom. Choose 70% to 150% in 10% steps. The windows keep their proportions and scale down as needed to fit your display. Local Tuber remembers your choice and window positions. The browser source stays the same size. If you close the main window while a browser source is connected, choose **Cancel** to keep the overlay running or **Quit** to disconnect it. This warning detects a connected overlay even when you are offline.
+Opening Local Tuber again brings the existing window forward. To change the size of both windows, open **Settings** and choose **UI scale** at the bottom. Choose 70% to 150% in 10% steps. The windows keep their proportions and scale down as needed to fit your display. Local Tuber remembers your choice and window positions. The browser source stays the same size. The Settings footer shows your installed version and links to the project on GitHub. If you close the main window while a browser source is connected, choose **Cancel** to keep the overlay running or **Quit** to disconnect it. This warning detects a connected overlay even when you are offline.
 
 ## Add your artwork
 
