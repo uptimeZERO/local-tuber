@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { Avatar, type Snapshot } from "./Avatar";
 import css from "./Panel.module.css";
+import { SetupGuide } from "./SetupGuide";
 import { Settings, SettingsButton } from "./Settings";
 
 type Status = [string, string | null, Snapshot];
@@ -21,13 +22,14 @@ function dismissSplash() {
   const finish = () => {
     splash.remove();
     document.getElementById("root")!.inert = false;
+    document.querySelector<HTMLElement>("#setup > :not([inert]) h2")?.focus();
   };
   // Only wait for the splash fade. Its child waveform loops independently.
   const fade = splash.getAnimations();
   if (fade.length) void Promise.allSettled(fade.map((a) => a.finished)).then(finish);
   else finish();
 }
-function Lifecycle() {
+function Lifecycle({ setGuide }: { setGuide: (show: boolean) => void }) {
   const [error, setError] = useState("");
   const [recovered, setRecovered] = useState<string[]>([]);
   const { ask, dialog } = useConfirmation(error, () => setError(""));
@@ -49,11 +51,14 @@ function Lifecycle() {
         },
       }),
     );
-    void invoke<string[]>("startup_notices").then(setRecovered);
+    void invoke<[string[], boolean]>("startup_notices").then(([files, fresh]) => {
+      setRecovered(files);
+      if (fresh) setGuide(true);
+    });
     return () => {
       void sub.then((stop) => stop());
     };
-  }, [ask]);
+  }, [ask, setGuide]);
   return (
     <>
       {dialog}
@@ -87,6 +92,19 @@ function Panel() {
   const [testActive, setTestActive] = useState(true);
   const [speaking, setSpeaking] = useState(false);
   const [page, setPage] = useState<(typeof tabs)[number]>("audio");
+  const [guide, setGuide] = useState(false);
+  const [step, setStep] = useState(0);
+  const help = useRef<HTMLButtonElement>(null);
+  function changeStep(next: number | null) {
+    if (next === null) {
+      setGuide(false);
+      help.current?.focus();
+      return;
+    }
+    setStep(next);
+    setGuide(true);
+    if (next === 1 || next === 2) setPage("audio");
+  }
   const queueRequested = useRef(false);
   function focusQueue() {
     const heading = document.getElementById("queue-heading");
@@ -166,9 +184,40 @@ function Panel() {
         <button disabled={!url || !!error} onClick={copyUrl}>
           {copy}
         </button>
+        <button
+          ref={help}
+          className={css.guideButton}
+          title="Setup guide"
+          aria-label="Setup guide"
+          aria-expanded={guide}
+          aria-controls="setup"
+          onClick={() => changeStep(guide ? null : 0)}
+        >
+          <svg
+            aria-hidden="true"
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+          >
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14m0 3v.1" />
+          </svg>
+        </button>
         <SettingsButton report={library.report} />
       </header>
-      <Lifecycle />
+      <Lifecycle setGuide={setGuide} />
+      <SetupGuide
+        open={guide}
+        step={step}
+        change={changeStep}
+        testing={testing}
+        audio={audio}
+        offline={!!error}
+      />
       <Reveal show={!!library.error}>
         <p className={css.error} role="alert">
           {library.error}

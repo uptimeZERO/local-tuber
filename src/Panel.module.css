@@ -65,6 +65,20 @@ h1 {
   letter-spacing: -0.6px;
   margin: 0;
 }
+.guideButton {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: #eef2fc;
+  background: var(--secondary);
+}
+.guideButton:hover,
+.guideButton[aria-expanded="true"] {
+  color: var(--audio);
+}
 header > span {
   margin-left: auto;
   font-size: 13px;
@@ -380,6 +394,14 @@ input[aria-invalid="true"] {
     font-size: 13px;
   }
 }
+@media (max-width: 560px) {
+  header .logo {
+    display: none;
+  }
+  header button {
+    padding-inline: 10px;
+  }
+}
 .global {
   display: flex;
   align-items: center;
@@ -578,7 +600,7 @@ dialog .actions {
 }
 @media (min-width: 761px) {
   section {
-    --workspace-height: max(430px, calc(100dvh - 118px));
+    --workspace-height: max(430px, calc(100dvh - 118px - var(--guide-space, 0px)));
     padding-block: 18px;
     align-items: start;
     gap: 3%;
@@ -621,7 +643,7 @@ dialog .actions {
 }
 @media (min-width: 761px) and (max-width: 950px) {
   section {
-    --workspace-height: max(430px, calc(100dvh - 169px));
+    --workspace-height: max(430px, calc(100dvh - 169px - var(--guide-space, 0px)));
   }
 }
 @media (min-width: 761px) and (max-width: 900px) {

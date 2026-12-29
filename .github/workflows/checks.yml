@@ -121,6 +121,7 @@ jobs:
             Write-Host "Overlay and panel ready after $($startup.ElapsedMilliseconds) ms"
             node tests/smoke.mjs
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            $env:TUBER_FRESH_PROFILE = '1'
             node tests/panel-smoke.mjs
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
             $env:TUBER_TEST_EXE = $app.Path

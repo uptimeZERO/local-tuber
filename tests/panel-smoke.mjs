@@ -22,6 +22,49 @@ try {
     assert.equal(caret[2], true);
     assert.ok(caret[1].includes(caret[0]));
   }
+  const note = page.getByText(/PNG, GIF, WebP/);
+  assert.ok(await note.evaluate((el) => el.scrollHeight <= el.clientHeight));
+  const help = page.getByRole("button", { name: "Setup guide" });
+  const guide = page.getByRole("region", { name: "Setup guide" });
+  const stepButton = (name) => guide.getByRole("button", { name });
+  if (process.env.TUBER_FRESH_PROFILE) await guide.waitFor();
+  else if (!(await guide.isVisible())) await help.click();
+  await guide.getByText(/Choose your artwork/).waitFor();
+  await page.getByRole("tab", { name: "Effects" }).click();
+  await stepButton("Next").click();
+  await page.getByRole("tabpanel", { name: "Audio" }).waitFor();
+  await guide.getByText(/Connect your voice/).waitFor();
+  await stepButton("Next").click();
+  await guide.getByText(/Tune speech detection/).waitFor();
+  await stepButton("Back").click();
+  await guide.getByText(/Connect your voice/).waitFor();
+  await stepButton("Next").click();
+  await guide.getByText(/Tune speech detection/).waitFor();
+  await stepButton("Next").click();
+  await guide.getByText(/Local file/).waitFor();
+  await stepButton("Finish").click();
+  await guide.waitFor({ state: "hidden" });
+  assert.ok(await help.evaluate((el) => el === document.activeElement));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await help.press("Enter");
+  await guide.waitFor();
+  await page.waitForFunction(() => document.activeElement === document.querySelector("#setup h2"));
+  await page
+    .evaluate(async () => {
+      const reveal = document.querySelector("#setup > div");
+      await Promise.allSettled(reveal.getAnimations().map((a) => a.finished));
+      document.querySelector("#setup button").click();
+      await Promise.resolve();
+      return reveal.getAnimations().length;
+    })
+    .then((count) => assert.ok(count > 0));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForFunction(() => document.querySelector("#setup").offsetHeight === 0);
+  await help.click();
+  await stepButton("Skip guide").click();
+  assert.equal(await guide.count(), 0);
+  await page.emulateMedia({ reducedMotion: null });
+  console.log("Setup navigation, dismissal, focus and reduced motion passed");
   // Exercise the desktop close event without shutting down the shared smoke instance.
   for (const reducedMotion of ["no-preference", "reduce"]) {
     await page.emulateMedia({ reducedMotion });

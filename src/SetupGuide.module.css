@@ -1,0 +1,84 @@
+.guide {
+  margin: 14px 3% 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 18px;
+  background: linear-gradient(110deg, #182931, #1b202c 67%);
+  border: 1px solid #36515e;
+  border-radius: 14px;
+}
+.body {
+  flex: 1;
+  min-width: 0;
+}
+.frame > :not([inert]) {
+  /* Make the heading focusable as soon as the guide starts expanding. */
+  transition-property: grid-template-rows, opacity;
+}
+.body h2 {
+  width: fit-content;
+  border-radius: 4px;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.45;
+}
+.body span {
+  display: inline-block;
+  color: var(--audio);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  margin-right: 8px;
+  text-transform: uppercase;
+}
+.body p {
+  color: #ced7e1;
+  margin: 5px 0 0;
+  font-size: 14px;
+}
+.body b {
+  color: #fff;
+}
+.buttons {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.buttons button {
+  padding: 9px 14px;
+  font-size: 14px;
+}
+.buttons button:last-child {
+  min-width: 75px;
+}
+.back {
+  background: var(--secondary);
+  color: #fff;
+}
+.skip {
+  background: transparent;
+  color: #cbd4de;
+}
+@media (max-width: 900px) {
+  .guide {
+    display: block;
+  }
+  .buttons {
+    margin-top: 10px;
+    justify-content: flex-end;
+  }
+  .skip {
+    margin-right: auto;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(guide) {
+    animation-duration: 180ms;
+  }
+  ::view-transition-old(guide) {
+    animation-duration: 100ms;
+  }
+  ::view-transition-new(guide) {
+    animation-duration: 180ms;
+  }
+}

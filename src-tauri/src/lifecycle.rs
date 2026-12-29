@@ -1,10 +1,33 @@
 use serde::{Deserialize, Serialize};
-use std::{fs, io, path::Path, sync::Mutex};
+use std::{
+    fs, io,
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
+};
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, Window};
 use uuid::Uuid;
 
 #[derive(Default)]
-pub struct Recovery(pub Vec<String>);
+pub struct Recovery {
+    files: Vec<String>,
+    first_run: AtomicBool,
+}
+
+// Check before recovery moves damaged files and the library creates presets.json.
+// Existing profiles, including those in need of recovery, skip the tour.
+fn fresh_profile(root: &Path) -> bool {
+    [
+        "presets.json",
+        "audio.json",
+        "integrations.json",
+        "windows.json",
+    ]
+    .iter()
+    .all(|file| matches!(root.join(file).try_exists(), Ok(false)))
+}
 
 impl Recovery {
     // Only replace malformed settings after preserving the original. In particular,
@@ -24,15 +47,18 @@ impl Recovery {
         }
         let file = path.with_extension(format!("{}.invalid", Uuid::new_v4()));
         fs::rename(path, &file)?;
-        self.0
+        self.files
             .push(path.file_name().unwrap().to_string_lossy().into_owned());
         Ok(None)
     }
 }
 
 #[tauri::command]
-pub fn startup_notices(state: tauri::State<Recovery>) -> Vec<String> {
-    state.0.clone()
+pub fn startup_notices(state: tauri::State<Recovery>) -> (Vec<String>, bool) {
+    (
+        state.files.clone(),
+        state.first_run.swap(false, Ordering::Relaxed),
+    )
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, Debug, PartialEq)]
@@ -83,6 +109,7 @@ impl Windows {
 }
 
 pub fn init(app: &AppHandle, root: &Path, recovery: &mut Recovery) -> io::Result<()> {
+    recovery.first_run = AtomicBool::new(fresh_profile(root));
     let saved: Windows = recovery
         .read(&root.join("windows.json"), |bytes| {
             serde_json::from_slice(bytes).ok()
@@ -181,6 +208,20 @@ pub fn save(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 mod tests {
     use super::*;
     #[test]
+    fn only_empty_profiles_start_the_guide() {
+        for file in [
+            "audio.json",
+            "windows.json",
+            "presets.json",
+            "integrations.json",
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            assert!(fresh_profile(dir.path()));
+            fs::write(dir.path().join(file), b"broken").unwrap();
+            assert!(!fresh_profile(dir.path()));
+        }
+    }
+    #[test]
     fn reposition_after_monitor_removal() {
         let saved = Placement {
             x: -1740,
@@ -205,10 +246,10 @@ mod tests {
         let mut recovery = Recovery::default();
         let parse = |bytes: &[u8]| serde_json::from_slice::<Windows>(bytes).ok();
         assert!(recovery.read(&path, parse).unwrap().is_none());
-        assert!(recovery.0.is_empty());
+        assert!(recovery.files.is_empty());
         fs::write(&path, b"broken").unwrap();
         assert!(recovery.read(&path, parse).unwrap().is_none());
-        assert_eq!(recovery.0, ["windows.json"]);
+        assert_eq!(recovery.files, ["windows.json"]);
         let backup = fs::read_dir(dir.path())
             .unwrap()
             .next()
