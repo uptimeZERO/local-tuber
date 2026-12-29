@@ -413,7 +413,8 @@ function Panel() {
           </div>
           <ViewTransition
             name="settings"
-            default={{ default: "auto", forward: "none", backward: "none" }}
+            // Keep the panel attached to its live tab strip when the guide changes height.
+            default={{ default: "auto", forward: "none", backward: "none", guide: "none" }}
           >
             <div className={css.pages}>
               <div

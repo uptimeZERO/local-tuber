@@ -93,7 +93,31 @@ try {
     assert.equal(padding[2], padding[3]);
     assert.ok(padding.every((value) => parseFloat(value) > 0));
   }
-  await stepButton("Next").click();
+  // Simulate an extra line of instructions without needing a live microphone.
+  // The DOM stays aligned even when a detached settings snapshot is still moving.
+  await guide
+    .locator("#guide-text b")
+    .last()
+    .evaluate((el) => {
+      el.style.lineHeight = "42px";
+    });
+  const snapshots = await stepButton("Next").evaluate(async (button) => {
+    const names = new Set();
+    const record = (event) => names.add(event.pseudoElement);
+    document.addEventListener("animationstart", record);
+    const deadline = performance.now() + 3000;
+    button.click();
+    try {
+      while (performance.now() < deadline && !names.has("::view-transition-new(guide)")) {
+        await new Promise(requestAnimationFrame);
+      }
+      return [...names];
+    } finally {
+      document.removeEventListener("animationstart", record);
+    }
+  });
+  assert.ok(snapshots.includes("::view-transition-new(guide)"));
+  assert.ok(!snapshots.some((name) => name.endsWith("(settings)")));
   await marked("capture").waitFor();
   assert.deepEqual(await pulses("capture"), [true]);
   await stepButton("Back").click();

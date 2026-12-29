@@ -13,11 +13,12 @@ import css from "./Interface.module.css";
 
 // Limit view transitions to explicit navigation. Meter events and slider changes
 // must stay synchronous so the preview keeps responding to audio.
-export function navigate(update: () => void, direction = 0) {
+export function navigate(update: () => void, direction: number | "guide" = 0) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) update();
   else
     startTransition(() => {
-      if (direction) addTransitionType(direction > 0 ? "forward" : "backward");
+      if (direction === "guide") addTransitionType("guide");
+      else if (direction) addTransitionType(direction > 0 ? "forward" : "backward");
       update();
     });
 }

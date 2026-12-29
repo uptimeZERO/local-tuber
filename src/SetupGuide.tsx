@@ -173,7 +173,7 @@ export function SetupGuide({
     if (open) heading.current?.focus();
   }, [open, current]);
   function move(next: number) {
-    navigate(() => change(next));
+    navigate(() => change(next), "guide");
   }
   return (
     <div id="setup" className={css.frame} ref={frame}>
