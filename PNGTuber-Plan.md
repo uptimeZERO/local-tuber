@@ -137,10 +137,10 @@ The 30-minute rendering test used two 800 × 800 browser sources in portable OBS
 
 | Four bursts of 1,000 actions each | 0.5.6 | 0.5.7 |
 | --- | --- | --- |
-| CPU during bursts | 67?83% | 24?27% |
-| Median request time | 0.31?0.35 ms | 0.27?0.31 ms |
-| 95th percentile request time | 0.75?1.05 ms | 0.65?0.86 ms |
-| Private memory after first and last recovery | 243 ? 289 MiB | 221 ? 228 MiB |
+| CPU during bursts | 67–83% | 24–27% |
+| Median request time | 0.31–0.35 ms | 0.27–0.31 ms |
+| 95th percentile request time | 0.75–1.05 ms | 0.65–0.86 ms |
+| Private memory after first and last recovery | 243 → 289 MiB | 221 → 228 MiB |
 
 Desktop queue snapshots now combine updates within a 16 ms interval. The overlay and action handlers still process each change immediately. With integrations disabled and enabled but idle, CPU stayed below 0.2% in short samples and private memory was about 260 and 256 MiB respectively. These short runs cannot establish long-term memory stability.
 
@@ -152,9 +152,25 @@ With compilation stopped, median B1 desktop meter intervals were 20.1 ms with in
 - [ ] **0.6.1 — Cross-platform builds and packaging.** Build Windows NSIS, macOS DMG and Linux deb plus AppImage where supported in a CI matrix. Document architectures, executable permissions, dependencies, signing and notarisation. Keep secrets out of source control.
 - [x] **0.6.2 — Onboarding and first run.** Guide a new user through artwork, microphone permissions, device choice, calibration and adding the URL as a browser source. Explain launch order, keeping the app running and optional OBS WebSocket audio. Leave Local file unchecked in OBS. Never direct users to capture the control window.
 - [ ] **0.6.3–0.6.4 — Accessibility and final UI polish.** Check keyboard navigation, focus, screen-reader labels, contrast, high DPI, narrow layouts and reduced motion. Finalise Pixel, the app icon and installer presentation.
-- [ ] **0.6.5 — Performance and extended stability.** Run long sessions with animation, capture, reconnects and integration load. Compare resource usage and responsiveness with the 0.5.7 baseline. Check installed builds without development tools, transparent WebM and OS credential stores on each available system.
+- [x] **0.6.5 — Windows performance and extended stability.** Exercise animation, capture, reconnects and integration load. Compare with 0.5.7 and verify the installed build, transparent WebM and native credential store.
+- [ ] **Platform verification before 1.0.** Repeat the installed performance, transparent WebM and credential checks on macOS and Linux. Repeat the full Windows run with automatic preview suspension and investigate the meter timing difference under matched conditions.
 - [ ] **0.6.6 — Documentation and GitHub release preparation.** Finish platform-specific installation, troubleshooting and recovery guidance. Review licensing, third-party acknowledgements, release notes, checksums, supported systems and remaining manual checks.
 - [ ] **1.0.0 — First stable release.** Verify the release definition below against packaged artifacts before publishing.
+
+**0.6.5 Windows performance and stability.** Windows 11, Ryzen 5 7600X. The [test procedure](CONTRIBUTING.md#performance-and-stability-on-windows) uses a minimised release build with isolated settings, WebView2 debugging and Settings open. CPU covers Local Tuber and seven WebView2 processes in units of one logical core. The test driver and two 800 × 800 Edge browser sources are excluded. The separate NSIS upgrade preserved audio and preset files byte for byte. The installed app served the overlay with no debugging flags. A disposable Windows credential passed write, read, delete and absence checks.
+
+- A 30-minute run with Voicemeeter Out B1 delivered 60 samples, 14,400 temporary character actions, 30 alternating overlay reloads and three continuously subscribed integration clients. Private memory at sample boundaries ranged from 231 to 298 MiB and ended at 258 MiB. Average CPU across all phases was 9.94% of one core. Longer sessions are still needed to assess gradual memory growth.
+- Median desktop meter intervals were 20.2 ms both between and during bursts. The median of the per-window 95th percentiles was 30.0 and 29.9 ms respectively, slower than the 0.5.7 short tests (24.7 and 20.9 ms). These measure delivery cadence. End-to-end speech latency still needs hardware testing.
+- The run started with default effects and added continuous mic-influenced breathing and floating after six minutes. WebView2 kept rendering while Windows reported minimisation. Toggling just the desktop avatar during the run gave median CPU of 15.32% with it rendered and 5.20% hidden, excluding switch intervals. These are diagnostic samples from before the fix. The updated build releases desktop preview media and thumbnails and unsubscribes the meters while minimised. Verified separately that live WebM transparency and animation continued, the preview resumed on restore and an open overlay reconnected after a server restart without refreshing.
+
+**Repeat comparison with capture stopped.** Rebuilt 0.5.7 from `18806d4` and ran both builds with the same sampler, three event streams and four bursts of 1,000 requests. Process enumeration can take longer than a burst, so the sampler reuses handles and measures memory outside the burst. These sub-second CPU samples vary significantly and are not directly comparable with the historical percentages above.
+
+| Windows, same sampler | 0.5.7 rerun | 0.6.5 |
+| --- | --- | --- |
+| Burst CPU, median (range) | 98% (67–129%) | 77% (71–145%) |
+| Median request time | 0.243–0.310 ms | 0.221–0.301 ms |
+| 95th percentile request time | 0.397–0.736 ms | 0.375–0.784 ms |
+| Private memory after first and last recovery | 255 → 256 MiB | 242 → 243 MiB |
 
 **0.6.4 desktop polish.** Guide controls pulse unless reduced motion is enabled. Display the installed version and project link in Settings. Restore the window before showing it and replace the overlay URL with recovery controls while the server is offline.
 

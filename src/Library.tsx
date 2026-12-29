@@ -1,11 +1,12 @@
 import { useConfirmation } from "./Interface";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Thresholds } from "./Audio";
 import type { Effects, Profile } from "./motion";
 import { Media, source, checkMedia, type Art } from "./Media";
 import css from "./Panel.module.css";
+import { DesktopMinimized } from "./visibility";
 
 type Preset = { name: string; id: string; art: Art };
 type GlobalPreset = { name: string; id: string; character: string; effect: string | null };
@@ -287,6 +288,7 @@ export function Presets({ library, global = false }: { library: Library; global?
 }
 
 export function Artwork({ library }: { library: Library }) {
+  const minimized = useContext(DesktopMinimized);
   const { current, edit, report, resolve } = library;
   const [busy, setBusy] = useState<keyof Art>();
   const [note, setNote] = useState("");
@@ -337,7 +339,7 @@ export function Artwork({ library }: { library: Library }) {
           return (
             <div key={slot} className={css.slot}>
               <div className={css.thumb}>
-                {url ? (
+                {minimized ? null : url ? (
                   <Media
                     key={url}
                     url={source(url, resolve)}
@@ -402,7 +404,7 @@ export function Artwork({ library }: { library: Library }) {
                 }}
               >
                 <span className={css.thumb}>
-                  <Media url={source(url, resolve)} />
+                  {!minimized && <Media url={source(url, resolve)} />}
                 </span>
                 {title}
               </button>

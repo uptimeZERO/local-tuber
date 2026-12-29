@@ -69,9 +69,38 @@ Rust converts input peaks to an integer from 0 to 100 when a preset uses mic inf
 
 ## Integration checks
 
-The default Rust suite uses synthetic samples and a local mock OBS server. Two live checks are opt-in. Run them individually from `src-tauri`.
+The default Rust suite uses synthetic samples and a local mock OBS server. Run the opt-in checks individually from `src-tauri`.
 
 - `cargo test live_input -- --ignored` opens a single input matching `TUBER_INPUT` for one second. Choose a unique device name and obtain permission before running.
 - `cargo test live_obs -- --ignored` expects a dedicated OBS instance with an input named Signal at a 0.125 output peak. Set `TUBER_PORT` and `TUBER_PASSWORD` for the test process only.
+- `cargo test native_credential_round_trip -- --ignored` needs an unlocked credential store. It writes, reads and deletes a generated value under a unique test service and account. It also checks that the entry is gone.
 
 For preview isolation and effect drawer checks, launch a dedicated Windows test build with WebView2's local debugging port set to 19238 and capture stopped. Run `node tests/panel-smoke.mjs` from the repository root. The suite creates temporary global, character and effect presets and checks that cancellation preserves them before confirming deletion. Set `TUBER_OVERLAY_PORT` if this test instance uses a different port. Close the test instance afterwards.
+
+### Performance and stability on Windows
+
+Use a disposable **release** build. The installed app should keep its regular profile and can keep serving port 17831. Leave ports 17832, 17865 and 19238 free. In PowerShell from the repository root, build the isolated executable with these settings.
+
+```powershell
+$dir = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid()))
+$windows = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).app.windows
+$windows[0] | Add-Member -NotePropertyName additionalBrowserArgs -NotePropertyValue '--remote-debugging-port=19238 --remote-debugging-address=127.0.0.1'
+$config = Join-Path $dir 'test.json'
+@{ identifier = 'app.localtuber.qa065'; app = @{ windows = $windows } } |
+  ConvertTo-Json -Depth 32 | Set-Content $config -Encoding ascii
+npm run tauri:build -- --no-bundle --config "$config"
+if ($LASTEXITCODE) { throw 'Test build failed' }
+$env:TUBER_TEST_EXE = Join-Path $dir 'local-tuber.exe'
+$env:TUBER_OVERLAY_PORT = '17865'
+Copy-Item src-tauri/target/release/local-tuber.exe $env:TUBER_TEST_EXE
+Start-Process -FilePath $env:TUBER_TEST_EXE -WindowStyle Hidden
+```
+
+In the test window, use port recovery to save 17865, dismiss the guide, keep Pixel and Default effects, stop capture and minimise the window. Use a fresh test profile without integration clients. Keep compilation and streaming software idle while measuring. Never distribute the debug-enabled executable.
+
+- Run `node tests/performance.mjs --baseline` for a comparison without capture. The test measures idle costs and four bursts of 1,000 temporary actions with three subscribers.
+- For a full run, set `$env:TUBER_TEST_INPUT` to the exact name of a permitted input and run `node tests/performance.mjs`. After the baseline it reads input levels for 30 minutes, connects two 800 × 800 Edge overlays, reloads one each minute and sends 240 temporary actions every 30 seconds. Continuous breathing and floating start at six minutes. The test reports timing and resource use without saving audio, levels or tokens.
+
+CPU is summed process time as a percentage of one logical core. Private memory covers the desktop and the WebView2 processes present at the start of measurement. Keep Settings open throughout. Browser sources and test tools are excluded. Meter intervals measure event delivery, not acoustic latency. Check that capture and integrations are off before closing the test app, especially after an interrupted run.
+
+For installed checks, close the test build and install the standard package. Run `node tests/smoke.mjs` against its overlay with `TUBER_OVERLAY_PORT` set to the installed port. The suite checks the clear corners and opaque centre of `tests/alpha.webm`, a generated 64 × 64 VP9 animation. Also check playback in each target desktop webview and streaming app.

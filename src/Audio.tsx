@@ -1,5 +1,6 @@
 import { Carousel, Segments, navigate, Reveal } from "./Interface";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { DesktopMinimized } from "./visibility";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import css from "./Panel.module.css";
@@ -65,7 +66,9 @@ export function useAudio() {
 }
 const defaults = { start: -35, stop: -42, hold: 200 };
 const percent = (db: number) => 100 + (Math.min(0, Math.max(-120, db)) * 100) / 120 + "%";
-function usePeak(active: boolean) {
+function usePeak(listening: boolean) {
+  const minimized = useContext(DesktopMinimized);
+  const active = listening && !minimized;
   const [level, set] = useState(-120);
   useEffect(() => {
     if (!active) {

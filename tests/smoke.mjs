@@ -76,6 +76,29 @@ try {
   );
   console.log("Missing artwork, failed replacement, transparency and reconnect fallback passed");
 
+  // Decode an actual VP9 alpha plane. A transparent page alone can hide a black video background.
+  await fixture.route("**/media/alpha.webm", (route) =>
+    route.fulfill({
+      body: readFileSync(new URL("./alpha.webm", import.meta.url)),
+      contentType: "video/webm",
+    }),
+  );
+  await update("/media/alpha.webm", null);
+  const video = fixture.locator("video:visible");
+  await video.waitFor({ timeout: 8000 });
+  const alpha = await video.evaluate(async (el) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(el, 0, 0);
+    return [ctx.getImageData(1, 1, 1, 1).data[3], ctx.getImageData(32, 32, 1, 1).data[3]];
+  });
+  assert.ok(alpha[0] < 5 && alpha[1] > 250, JSON.stringify(alpha));
+  await fixture.waitForFunction(() => document.querySelector("video").currentTime > 0.1);
+  await update("cat-idle", "cat-speaking");
+  await fixture.locator("video").waitFor({ state: "detached" });
+  console.log("Transparent VP9 WebM playback and replacement passed");
+
   const effects = JSON.parse(readFileSync(new URL("../src/effects.json", import.meta.url)));
   effects.active.push({
     kind: "shake",

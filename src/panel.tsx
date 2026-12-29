@@ -5,13 +5,22 @@ import { ActionsPanel, ActiveAction, useActions } from "./Actions";
 import { Signal } from "./motion";
 import { listen } from "@tauri-apps/api/event";
 import { Artwork, Presets, useLibrary } from "./Library";
-import { Activity, ViewTransition, useState, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  Activity,
+  ViewTransition,
+  useContext,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { Avatar, type Snapshot } from "./Avatar";
 import css from "./Panel.module.css";
 import { SetupGuide } from "./SetupGuide";
 import { Settings, SettingsButton } from "./Settings";
+import { DesktopMinimized, useMinimized } from "./visibility";
 
 type Status = [string, string | null, Snapshot];
 const tabs = ["audio", "effects", "actions"] as const;
@@ -74,7 +83,16 @@ function Lifecycle({ setGuide }: { setGuide: (show: boolean) => void }) {
     </>
   );
 }
+function Desktop() {
+  const minimized = useMinimized();
+  return (
+    <DesktopMinimized value={minimized}>
+      <Panel />
+    </DesktopMinimized>
+  );
+}
 function Panel() {
+  const minimized = useContext(DesktopMinimized);
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
   const audio = useAudio();
@@ -247,7 +265,7 @@ function Panel() {
         <div>
           <Presets library={library} />
           <div className={css.stage}>
-            {library.current && (
+            {library.current && !minimized && (
               <Avatar
                 revision={0}
                 art={actions.art ?? library.current.art}
@@ -470,4 +488,4 @@ if (settings) {
   document.getElementById("splash")?.remove();
   document.getElementById("root")!.inert = false;
 }
-createRoot(document.getElementById("root")!).render(settings ? <Settings /> : <Panel />);
+createRoot(document.getElementById("root")!).render(settings ? <Settings /> : <Desktop />);

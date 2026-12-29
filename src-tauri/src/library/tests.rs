@@ -347,6 +347,36 @@ fn shared_media_and_server_port_survive_preset_changes() {
     assert!(restored.media(filename(&url).unwrap()).is_some());
 }
 #[tokio::test]
+async fn transparent_webm_survives_import_and_range_requests() {
+    let temp = tempfile::tempdir().unwrap();
+    let lib = open(temp.path());
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/alpha.webm");
+    let candidate = lib.import(&fixture).unwrap();
+    assert_eq!(candidate.alpha, Some(true));
+    let url = candidate.url;
+    change(
+        &lib,
+        Edit::Set {
+            slot: Slot::Idle,
+            url: Some(url.clone()),
+        },
+    )
+    .unwrap();
+    let app = router(lib.feed.clone(), lib, Default::default());
+    let req = Request::get(url)
+        .header("host", HOST)
+        .header("range", "bytes=0-31")
+        .body(Body::empty())
+        .unwrap();
+    let response = app.oneshot(req).await.unwrap();
+    assert_eq!(response.status(), 206);
+    assert_eq!(response.headers()["content-type"], "video/webm");
+    assert_eq!(
+        &to_bytes(response.into_body(), 32).await.unwrap()[..],
+        &fs::read(fixture).unwrap()[..32]
+    );
+}
+#[tokio::test]
 async fn media_ranges_and_scope() {
     let temp = tempfile::tempdir().unwrap();
     let lib = open(temp.path());

@@ -6,6 +6,24 @@ use tungstenite::{
     Message, WebSocket,
 };
 
+#[test]
+#[ignore = "requires an unlocked native credential store"]
+fn native_credential_round_trip() {
+    // Use a separate service and account so this cannot replace a saved OBS password.
+    let service = format!("app.localtuber.test.{}", uuid::Uuid::new_v4());
+    let account = format!("obs-{}", uuid::Uuid::new_v4());
+    let entry = || keyring::Entry::new(&service, &account).unwrap();
+    let secret = uuid::Uuid::new_v4().to_string();
+    entry().set_password(&secret).unwrap();
+    let restored = entry().get_password();
+    entry().delete_credential().unwrap();
+    assert!(restored.is_ok_and(|value| value == secret));
+    assert!(matches!(
+        entry().get_password(),
+        Err(keyring::Error::NoEntry)
+    ));
+}
+
 fn worker(dir: &Path) -> Worker {
     Worker {
         panel: Panel::default(),

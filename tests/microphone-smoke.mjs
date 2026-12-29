@@ -21,18 +21,23 @@ try {
       unregisterListener: (_, id) => listeners.delete(id),
     };
     window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: "main" } },
       transformCallback: (handler) => handler,
       async invoke(command, args) {
+        if (command === "plugin:window|is_minimized") return !!window.minimized;
         if (command === "plugin:event|listen") {
           listeners.set(args.handler, args.event);
           return args.handler;
         }
+        if (command === "startup_notices") return [[], false];
         if (command === "status") return ["http://localhost/overlay", null, {}];
         if (command === "library_state")
           return {
             globals: [{ id: "default", character: "cat", name: "Default", effect: null }],
             active: 0,
-            presets: [{ id: "cat", name: "Pixel", art: { idle: null, speaking: null } }],
+            presets: [
+              { id: "cat", name: "Pixel", art: { idle: "cat-idle", speaking: "cat-speaking" } },
+            ],
             effects: [],
             thresholds: { start: -35, stop: -42, hold: 200 },
           };
@@ -72,6 +77,21 @@ try {
   await level(0, null);
   await state("direct", true, false);
   await level(-30, 8.5);
+  const preview = page.locator("main [data-motion]");
+  const minimize = (value) =>
+    page.evaluate((flag) => {
+      window.minimized = flag;
+      window.emit("tauri://resize", { width: 1100, height: 780 });
+    }, value);
+  await preview.waitFor();
+  await minimize(true);
+  await preview.waitFor({ state: "detached" });
+  assert.equal(await page.locator("main img").count(), 0);
+  await level(0, 15);
+  await minimize(false);
+  await preview.waitFor();
+  assert.equal(await page.locator("main img").count(), 4);
+  await level(0, 2);
   await page.getByRole("tab", { name: "Effects" }).click();
   await page.getByRole("tabpanel", { name: "Effects" }).waitFor();
   await level(0, 2);
@@ -85,7 +105,7 @@ try {
   await state("obs", false, false);
   await level(0, null);
   assert.deepEqual(errors, []);
-  console.log("Microphone tab fill, mute and stopped states passed for both inputs.");
+  console.log("Minimise, restore, microphone tab fill, mute and stopped states passed.");
 } finally {
   await browser.close();
 }
