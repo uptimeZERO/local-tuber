@@ -78,13 +78,29 @@ try {
   await help.press("Enter");
   await guide.waitFor();
   await page.waitForFunction(() => document.activeElement === document.querySelector("#setup h2"));
-  const pulse = () =>
-    marked("preview").evaluate((el) =>
-      el.getAnimations().some((a) => a.effect.getTiming().iterations === Infinity),
+  const pulses = (name) =>
+    marked(name).evaluateAll((els) =>
+      els.map((el) => el.getAnimations().some((a) => a.effect.getTiming().iterations === Infinity)),
     );
-  assert.ok(await pulse());
+  assert.deepEqual(await pulses("preview"), [true]);
+  assert.deepEqual(await pulses("artwork"), [true, true]);
+  for (const button of await marked("artwork").all()) {
+    const padding = await button.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [style.paddingTop, style.paddingBottom, style.paddingLeft, style.paddingRight];
+    });
+    assert.equal(padding[0], padding[1]);
+    assert.equal(padding[2], padding[3]);
+    assert.ok(padding.every((value) => parseFloat(value) > 0));
+  }
+  await stepButton("Next").click();
+  await marked("capture").waitFor();
+  assert.deepEqual(await pulses("capture"), [true]);
+  await stepButton("Back").click();
+  await marked("preview").waitFor();
   await page.emulateMedia({ reducedMotion: "reduce" });
-  assert.equal(await pulse(), false);
+  assert.deepEqual(await pulses("preview"), [false]);
+  assert.deepEqual(await pulses("artwork"), [false, false]);
   assert.notEqual(await marked("preview").evaluate((el) => getComputedStyle(el).boxShadow), "none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page

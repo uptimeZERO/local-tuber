@@ -531,6 +531,7 @@ main > div p.error {
   object-fit: contain;
 }
 .tools {
+  margin-top: 4px;
   gap: 4px 10px;
   flex-wrap: wrap;
 }
@@ -580,8 +581,12 @@ main > div p.error {
 .tools button {
   background: transparent;
   color: #a2e6ea;
-  padding: 5px 0 0;
+  padding: 4px 0;
   font-size: 13px;
+}
+.tools [data-target="artwork"] {
+  padding-inline: 6px;
+  border-radius: 6px;
 }
 .tools button:last-child:not(:only-child) {
   color: #bab7ca;
@@ -735,6 +740,12 @@ dialog .actions {
 @media (prefers-reduced-motion: no-preference) {
   [data-guided] {
     animation: guide-pulse 1.8s ease-in-out infinite;
+  }
+  .tools button[data-guided],
+  .actions button[data-guided] {
+    animation:
+      appear 160ms var(--ease-out),
+      guide-pulse 1.8s ease-in-out infinite;
   }
   @keyframes guide-pulse {
     0%,
