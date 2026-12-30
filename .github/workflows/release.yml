@@ -1,0 +1,69 @@
+name: Prepare Windows release
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Preview notes and checksums only (skip draft creation)
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      artifact: ${{ steps.bundle.outputs.artifact-id }}
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify Checks downloads and prepare release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs prepare
+      - id: bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-release-${{ github.run_attempt }}
+          path: release-files/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  draft:
+    needs: prepare
+    if: ${{ !inputs.preview }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact }}
+          merge-multiple: true
+          path: release-files
+      - name: Create draft and verify uploaded files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs draft

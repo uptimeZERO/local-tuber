@@ -4,6 +4,25 @@ A successful build produces a test artifact. Keep the GitHub release in draft un
 
 For 1.0, Windows x64 is the stable target. Provide the unsigned NSIS installer and portable ZIP. State this next to both downloads. Defer SignPath until after 1.0 and wait for eligibility before applying. Use GitHub Actions for macOS and Linux build and package checks. Label those targets experimental and identify untested behaviour explicitly.
 
+## Prepare a Windows draft
+
+1. Push the reviewed version and changelog to the default branch and wait for **Checks** to pass on that commit. Put the new release first in [CHANGELOG.md](../CHANGELOG.md) with a heading such as `## 0.7.0 · Windows public beta`.
+2. Open [Actions → Prepare Windows release](https://github.com/uptimeZERO/local-tuber/actions/workflows/release.yml), choose **Run workflow** and leave the default branch selected. Leave **Preview notes and checksums only** unchecked to create a draft. Check it for a rehearsal that runs only the read-only job.
+3. Follow the link in the job summary to review the draft, notes and three verified downloads. Complete the relevant [platform checks](#test-each-advertised-platform). Publish manually after maintainer approval.
+
+The [release workflow](../.github/workflows/release.yml) derives the tag from `package.json`. Versions starting with `0.` are marked as pre-releases. It selects the latest matching **Checks** run triggered by a push or manual dispatch in this repository. The branch and commit must match. The summary links to the source run. No version entry, personal access token or local build is needed.
+
+The first job verifies both Windows files against the CI manifest, writes a two-file `SHA256SUMS` and converts relative changelog links to GitHub links pinned to the commit. Its workflow artifact also includes `notes.md` for review. Only the draft job receives repository write access. It attaches the installer, portable ZIP and checksums, then downloads all three again to compare their contents. Nothing is published automatically.
+
+### If preparation stops
+
+- **Missing, incomplete or expired build.** Run Checks again on the default branch. Wait for all jobs to pass and start a new release run. Checks artifacts expire after 14 days.
+- **Version or checksum mismatch.** Inspect the failing file and source run. Correct the inputs and rebuild before retrying.
+- **Existing tag or release.** The workflow leaves it alone. Inspect GitHub Releases for an existing or partially uploaded draft before retrying. If verification failed, keep it unpublished until the assets have been checked.
+- **Write denied.** Check the repository’s Actions permissions and tag protection rules. Preview mode still works with read access.
+
+To exercise both jobs locally with simulated GitHub requests, run `node tests/release-check.mjs`. Set `TUBER_RELEASE_FIXTURE` to the extracted Windows Checks artifact directory to use real packages.
+
 ## Choose the build
 
 1. Match the version in both npm files, Cargo manifest and lockfile, Tauri configuration, README badge and installer example, and [release notes](../CHANGELOG.md).
@@ -49,7 +68,9 @@ Record pass, fail or untested with the operating system, architecture, package h
 - [ ] On Windows, test the installer and portable ZIP separately. Check the portable folder after moving it and upgrading it. Verify that installed settings and credentials are untouched, and that no private data or debugging flags ship. Confirm the unsigned status matches the release notes.
 - [ ] Before promoting macOS or Linux to stable, verify macOS Developer ID signing and notarisation or Linux package installation, permissions, codecs and global shortcuts as applicable. Follow the [platform guide](../CONTRIBUTING.md#native-packages).
 
-## Stage on GitHub
+## Manual staging on GitHub
+
+Use these steps if the automated draft is unavailable or a release needs different platforms.
 
 For 0.7.0, select the two Windows downloads listed in the changelog. Generate a fresh `SHA256SUMS` covering just those final files. The Actions manifest also covers standalone notices, so copying it alone would leave missing files. Use absolute links to the tested revision for the [tester guide](beta.md), backup instructions and checksum steps in the release description. Check that the [feedback form](../.github/ISSUE_TEMPLATE/beta-feedback.yml) is available on the default branch before inviting testers.
 

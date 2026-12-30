@@ -163,6 +163,11 @@ jobs:
             sha256sum -- * > SHA256SUMS
             sha256sum -c SHA256SUMS
           fi
+      - name: Test draft preparation offline with the packaged files
+        if: runner.os == 'Windows'
+        env:
+          TUBER_RELEASE_FIXTURE: src-tauri/target/release/bundle/packages
+        run: node tests/release-check.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: Local-Tuber-${{ runner.os }}-${{ matrix.arch }}
