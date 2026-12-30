@@ -2,6 +2,8 @@
 
 A successful build produces a test artifact. Keep the GitHub release in draft until the checks for each advertised platform pass. The [workflow](../.github/workflows/checks.yml) has read-only repository access.
 
+For 1.0, Windows x64 is the stable target. Plan for an unsigned NSIS installer and an unsigned portable ZIP. State this next to both downloads. Defer SignPath until after 1.0 and wait for eligibility before applying. Use GitHub Actions for macOS and Linux build and package checks. Label those targets experimental and identify untested behaviour explicitly.
+
 ## Choose the build
 
 1. Match the version in both npm files, Cargo manifest and lockfile, Tauri configuration, README badge and installer example, and [release notes](../CHANGELOG.md).
@@ -40,10 +42,11 @@ Record pass, fail or untested with the operating system, architecture, package h
 - [ ] Load two poses and a transparent WebM, switch global presets and check a hotkey, queued action and revoked automation token. Check for a transparent background and correct colours in the actual streaming app.
 - [ ] Minimise, restore and restart both apps. Check that the same URL reconnects and the preview and live avatar still respond. Run the [performance checks](../CONTRIBUTING.md#performance-and-stability-on-windows) on reference hardware. Check sustained load, memory, meter timing and end-to-end speech response.
 - [ ] Upgrade an existing installation with a private backup. Verify artwork, presets, integration permissions and audio settings. Test recovery from an occupied port and a damaged settings file in a disposable profile.
-- [ ] Check Windows publisher signatures, macOS Developer ID signing and notarisation, or Linux package installation, permissions, codecs and global shortcuts as applicable. Follow the [platform guide](../CONTRIBUTING.md#native-packages).
+- [ ] On Windows, test the installer and portable ZIP separately. Check the portable folder after moving it and upgrading it. Verify that installed settings and credentials are untouched, and that no private data or debugging flags ship. Confirm the unsigned status matches the release notes.
+- [ ] Before promoting macOS or Linux to stable, verify macOS Developer ID signing and notarisation or Linux package installation, permissions, codecs and global shortcuts as applicable. Follow the [platform guide](../CONTRIBUTING.md#native-packages).
 
 ## Stage on GitHub
 
-Create a draft targeting the tested commit. Use a version tag such as `v0.6.6` and mark preview builds as pre-releases. Copy the relevant changelog entry, supported systems, signing status, known issues and upgrade guidance. Attach one clearly named ZIP per verified target with its own notices and manifest. Generate and attach a separate SHA-256 manifest for the final ZIPs. Download the draft assets and verify the outer and inner hashes. Hold publication for maintainer approval.
+Create a draft targeting the tested commit. Use a version tag such as `v0.6.6` and mark preview builds as pre-releases. Copy the relevant changelog entry, supported systems, signing status, known issues and upgrade guidance. For Windows 1.0, attach the setup EXE and portable ZIP separately. Include notices in each distribution. Generate and attach a SHA-256 manifest covering the final downloads. Download the draft assets and verify their hashes and any inner manifests. Hold publication for maintainer approval.
 
 For 1.0, also complete the [release definition](../PNGTuber-Plan.md#release-definition) and remove preview labels only for verified platforms. Keep unsupported targets out of the advertised downloads.

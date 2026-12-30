@@ -153,11 +153,14 @@ With compilation stopped, median B1 desktop meter intervals were 20.1 ms with in
 - [x] **0.6.2 — Onboarding and first run.** Guide a new user through artwork, microphone permissions, device choice, calibration and adding the URL as a browser source. Explain launch order, keeping the app running and optional OBS WebSocket audio. Leave Local file unchecked in OBS. Never direct users to capture the control window.
 - [ ] **0.6.3–0.6.4 — Accessibility and final UI polish.** Check keyboard navigation, focus, screen-reader labels, contrast, high DPI, narrow layouts and reduced motion. Finalise Pixel, the app icon and installer presentation.
 - [x] **0.6.5 — Windows performance and extended stability.** Exercise animation, capture, reconnects and integration load. Compare with 0.5.7 and verify the installed build, transparent WebM and native credential store.
-- [ ] **Platform verification before 1.0.** Repeat the installed performance, transparent WebM and credential checks on macOS and Linux. Repeat the full Windows run with automatic preview suspension and investigate the meter timing difference under matched conditions.
+- [ ] **Windows verification before 1.0.** Repeat the full Windows run with automatic preview suspension and investigate the meter timing difference under matched conditions. Keep macOS and Linux experimental with GitHub Actions build and package checks for now. Track hands-on checks separately from Windows release readiness.
 - [x] **0.6.6 — Documentation and GitHub release preparation.** Refresh the [showcase and installation guide](README.md), separate the [automation reference](docs/automation.md), document recovery and prepare [release notes](CHANGELOG.md), licences, acknowledgements, checksums and a [release checklist](docs/release.md).
-- [ ] **1.0.0 — First stable release.** Verify the release definition below against packaged artifacts before publishing.
+- [ ] **0.6.7 — Windows portable edition and packaging.** Build an unsigned NSIS installer and a separate portable ZIP from the same production Windows x64 build. Include licences and notices with each and publish SHA-256 hashes for both. Stage the production executable before CI builds the debug-enabled smoke executable.
+- [ ] **1.0.0 — First stable release.** Verify both unsigned Windows downloads against the release definition below. Explain the unsigned publisher warning and checksum verification on the download page. Signing is deferred until after 1.0.
 
-**0.6.6 release readiness.** Installed the unsigned Windows preview with settings preserved and verified the live overlay, bundled notices and extracted ZIP checksums. Cargo metadata and npm inventories cover Windows, Linux and both Mac architectures. Before publication, review the 15 flagged objc2 workspace entries against the Apple SDK terms, inspect bundled Linux media libraries, verify native packages, signing and accessibility, and complete the outstanding performance checks. Only Windows was installed locally. No tag or release has been published.
+**Proposed portable behaviour.** Extract the ZIP into a writable folder and run `local-tuber.exe`. Keep settings, presets and imported artwork in a sibling `Data` folder. Ship a portable marker and an empty profile, never a developer profile. Leave installed app data untouched. Give a clear error for a read-only folder. Keep OBS passwords out of the ZIP and separate from installed credentials. Document the WebView2 dependency, machine-specific inputs and what to preserve when updating.
+
+**0.6.6 release readiness.** Installed the unsigned Windows preview with settings preserved and verified the live overlay, bundled notices and extracted ZIP checksums. Cargo metadata and npm inventories cover Windows, Linux and both Mac architectures. Before promoting the experimental targets, review the 15 flagged objc2 workspace entries against the Apple SDK terms, inspect bundled Linux media libraries and verify installation, audio, transparent WebM, credentials and accessibility on those systems. Only Windows was installed locally. No tag or release has been published.
 
 **0.6.5 Windows performance and stability.** Windows 11, Ryzen 5 7600X. The [test procedure](CONTRIBUTING.md#performance-and-stability-on-windows) uses a minimised release build with isolated settings, WebView2 debugging and Settings open. CPU covers Local Tuber and seven WebView2 processes in units of one logical core. The test driver and two 800 × 800 Edge browser sources are excluded. The separate NSIS upgrade preserved audio and preset files byte for byte. The installed app served the overlay with no debugging flags. A disposable Windows credential passed write, read, delete and absence checks.
 
@@ -185,6 +188,11 @@ With compilation stopped, median B1 desktop meter intervals were 20.1 ms with in
 **0.6.0 Windows checks.** An isolated build recovered four malformed files, reported a missing microphone without activating another device and retried an occupied overlay port. A second launch focused the minimised window. Both normal bounds and maximisation survived a restart. Closing with a live overlay allowed Escape or Quit, including with Settings open. Without an overlay the app closed directly. Monitor removal has unit coverage. Physical display changes, mixed DPI, live capture shutdown and other operating systems still need hands-on checks.
 
 **Scope review.** Evaluate optional tray support, launch at login, portable backup and restore, and privacy-preserving update notifications separately. Keep normal use independent of a tray, online service or mandatory update checks.
+
+### After 1.0 · Windows code signing
+
+- [ ] Revisit [SignPath Foundation eligibility](https://signpath.org/terms) once Local Tuber has a public release history and verifiable project reputation. Wait until the criteria are met before applying. Review MFA, contributor roles, build provenance and signing policy requirements then.
+- [ ] If accepted, use a protected, manually approved release workflow. Sign and timestamp the production app before packaging both editions, sign the installer, verify the signatures and regenerate checksums from the final downloads. Explain that SignPath Foundation appears as the publisher.
 
 ### 2.0 vision · Local Tuber and Local Tuber Studio
 
@@ -256,6 +264,8 @@ Provide npm scripts for dev, build, lint, format, format:check, typecheck, test,
 - React and browser tests. Cover preview isolation, preset restoration, asset errors, animation edge triggering and overlay rendering without Tauri globals. Use Vitest and a browser smoke test against built assets.
 
 ## Release definition
+
+Run the Windows checks for both the installer and the extracted portable ZIP. Test upgrading each, moving the portable folder, and switching editions without sharing or overwriting data. Verify the downloads contain no debugging configuration or personal files. Report macOS and Linux CI results separately from hands-on verification.
 
 Install → launch → select audio input → choose two assets → copy URL → add browser source → speak. Verify direct capture with OBS closed in another streaming app and verify OBS WebSocket separately. Restart Local Tuber and the streaming software. The same URL and settings must still work. Only direct capture needs microphone access from Local Tuber. Neither mode requires a terminal, webcam, hosted service or Streamer.bot. Report the package locations, tests run, known limitations and remaining platform checks.
 

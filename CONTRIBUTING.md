@@ -33,7 +33,7 @@ The **Checks** workflow runs on pushes, pull requests and manual dispatch. Each 
 
 ### Windows
 
-The installer uses NSIS and the app uses WebView2. The smoke suite builds a separate executable with local debugging enabled after packaging. Only the installer goes into the artifact. Preview builds are unsigned. For public distribution, sign the executable and installer with a trusted Windows code signing identity and verify both signatures.
+The installer uses NSIS and the app uses WebView2. The smoke suite builds a separate executable with local debugging enabled after packaging. The current artifact contains the installer and notices. For 1.0, plan for two unsigned Windows x64 downloads, the installer and a portable ZIP. Stage both from the production build before compiling the smoke executable. SignPath is a post-1.0 goal.
 
 ### macOS
 
