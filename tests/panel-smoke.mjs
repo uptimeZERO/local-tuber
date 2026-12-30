@@ -127,15 +127,15 @@ try {
   assert.deepEqual(await pulses("artwork"), [false, false]);
   assert.notEqual(await marked("preview").evaluate((el) => getComputedStyle(el).boxShadow), "none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page
-    .evaluate(async () => {
-      const reveal = document.querySelector("#setup > div");
-      await Promise.allSettled(reveal.getAnimations().map((a) => a.finished));
-      document.querySelector("#setup button").click();
-      await Promise.resolve();
-      return reveal.getAnimations().length;
-    })
-    .then((count) => assert.ok(count > 0));
+  // Sample the exit in the same browser task before switching to reduced motion.
+  const closing = await stepButton("Skip guide").evaluate(async (skip) => {
+    const reveal = document.querySelector("#setup > div");
+    await Promise.allSettled(reveal.getAnimations().map((a) => a.finished));
+    skip.click();
+    await Promise.resolve();
+    return { inert: reveal.inert, animating: reveal.getAnimations().length > 0 };
+  });
+  assert.deepEqual(closing, { inert: true, animating: true }, "Skip guide should start the exit");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.waitForFunction(() => document.querySelector("#setup").offsetHeight === 0);
   await help.click();
