@@ -1,4 +1,4 @@
-# Local Tuber | Codex implementation plan
+# Local Tuber | Roadmap and development status
 
 ## Product brief
 
@@ -8,9 +8,9 @@ Target Windows, macOS and Linux. Use Tauri 2, React, TypeScript in strict mode, 
 
 **Scope boundary.** Follow the core avatar and animation work with optional local integrations in milestone 5, then release in milestone 6. Keep settings and preview fully usable without OBS or integrations. Expressions are character presets with their own Idle and Speaking artwork. Leave redeem handling to automation tools. Defer face tracking, auto-updates and cloud sync.
 
-## Instructions for Codex
+## Working on the project
 
-Inspect the repository and its AGENTS.md first. Preserve existing work. If empty, scaffold the Tauri React TypeScript template. Treat the user requirements above as fixed. The defaults below are implementation choices. Record significant changes in the README. Implement in order, keep each milestone runnable and tick off verified work. Report platform limitations and any manual checks still outstanding. Never report a mocked OBS run as a live test.
+See [AGENTS.md](AGENTS.md) for shared agent instructions and [CONTRIBUTING.md](CONTRIBUTING.md) for development setup. Keep each milestone runnable. The checklist under “Build order and acceptance gates” tracks progress and outstanding verification.
 
 ## Architecture
 
