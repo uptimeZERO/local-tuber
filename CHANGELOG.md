@@ -1,5 +1,16 @@
 # Local Tuber release notes
 
+## 0.7.0 · Windows public beta
+
+Try Local Tuber with Pixel or your own artwork. Animate your avatar from a microphone or OBS, switch looks with hotkeys and trigger temporary actions from streaming tools. This beta brings the preview features together for wider testing. The focus is keeping your setup intact across restarts, updates and moves between editions.
+
+- **Windows x64** requires Microsoft Edge WebView2. Both packages are unsigned. Windows may show an unknown publisher warning. [Verify your download](docs/release.md#verify-the-download).
+- Choose `Local-Tuber_0.7.0_x64-setup.exe` for a Start menu installation or extract `Local-Tuber_0.7.0_x64-portable.zip` into a writable folder.
+- **Upgrading?** [Export a backup](README.md#backup-and-recovery), close Local Tuber and update the same edition. Keep the portable `Data` folder. To switch editions, import your backup and review conflicts. Restoring turns off capture, hotkeys and integrations and requires new client tokens.
+- **Still under review** are accessibility across display setups, sustained performance and microphone timing. macOS and Linux builds remain experimental.
+
+[Try a beta scenario](docs/beta.md) or [send feedback](https://github.com/uptimeZERO/local-tuber/issues/new?template=beta-feedback.yml). Please keep your backup files and credentials private.
+
 ## 0.6.8 · Preview
 
 - Save your setup as a single `.ltbackup` file in **Settings → Backups**. Move between installed and portable editions directly from another data folder, including from the first setup screen.

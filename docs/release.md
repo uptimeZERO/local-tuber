@@ -13,6 +13,8 @@ For 1.0, Windows x64 is the stable target. Provide the unsigned NSIS installer a
 
 ## Verify the download
 
+For a single Windows release download, save the package and `SHA256SUMS` from the same release. In PowerShell, run `Get-FileHash -Algorithm SHA256 -LiteralPath '.\Local-Tuber_0.7.0_x64-portable.zip'`, substituting the exact filename you downloaded. Compare the full hash with the line for that filename. Stop if the line is missing or the hash differs. The script below is for a complete set of files.
+
 See GitHub’s instructions for [downloading an artifact](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) and [managing a draft release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
 
 Extract the outer GitHub Actions artifact into an empty folder. Leave the portable ZIP intact until you verify the downloads against `SHA256SUMS` before installing. On Linux use `sha256sum -c SHA256SUMS`. On macOS use `shasum -a 256 -c SHA256SUMS`. In Windows PowerShell use the following.
@@ -49,6 +51,8 @@ Record pass, fail or untested with the operating system, architecture, package h
 
 ## Stage on GitHub
 
-Create a draft targeting the tested commit. Use a version tag such as `v0.6.8` and mark preview builds as pre-releases. Copy the relevant changelog entry, supported systems, signing status, known issues and upgrade guidance. For Windows 1.0, attach the setup EXE and portable ZIP separately. Include notices in each distribution. Generate and attach a SHA-256 manifest covering the final downloads. Download the draft assets and verify their hashes and any inner manifests. Hold publication for maintainer approval.
+For 0.7.0, select the two Windows downloads listed in the changelog. Generate a fresh `SHA256SUMS` covering just those final files. The Actions manifest also covers standalone notices, so copying it alone would leave missing files. Use absolute links to the tested revision for the [tester guide](beta.md), backup instructions and checksum steps in the release description. Check that the [feedback form](../.github/ISSUE_TEMPLATE/beta-feedback.yml) is available on the default branch before inviting testers.
+
+Create a draft targeting the tested commit. Use a version tag such as `v0.7.0` and mark preview builds as pre-releases. Copy the relevant changelog entry, supported systems, signing status, known issues and upgrade guidance. For the Windows beta and 1.0, attach the setup EXE and portable ZIP separately. Include notices in each distribution. Generate and attach a SHA-256 manifest covering the final downloads. Download the draft assets and verify their hashes and any inner manifests. Hold publication for maintainer approval.
 
 For 1.0, also complete the [release definition](../PNGTuber-Plan.md#release-definition) and remove preview labels only for verified platforms. Keep unsupported targets out of the advertised downloads.

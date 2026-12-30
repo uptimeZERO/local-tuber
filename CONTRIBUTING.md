@@ -33,6 +33,8 @@ The **Checks** workflow runs on pushes, pull requests and manual dispatch. Each 
 
 ### Windows
 
+For a real portable upgrade check, pass `-PreviousZip` to `./tests/portable-smoke.ps1` with a trusted, verified older Local Tuber portable ZIP. The test runs both executables. Without this option it simulates a previous profile version using the current executable.
+
 The installer uses NSIS and the app uses WebView2. After `npm run tauri:build`, run `./scripts/package-windows.ps1` in PowerShell to stage the unsigned installer, portable ZIP and SHA-256 manifest in `src-tauri/target/release/bundle/windows`. Close Local Tuber and run `./tests/portable-smoke.ps1` to check the extracted ZIP. CI stages both production downloads before compiling the separate smoke executable with debugging enabled. SignPath is a post-1.0 goal.
 
 ### macOS

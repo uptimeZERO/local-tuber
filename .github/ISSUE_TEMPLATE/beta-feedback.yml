@@ -1,0 +1,60 @@
+name: Beta feedback
+description: Tell us what worked, what was confusing or what broke during your test.
+title: "[Beta] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying Local Tuber. Successful upgrades are useful reports too.
+        This issue will be public. Leave out backups, artwork, credentials, tokens, full file paths and device identifiers. Check screenshots for private details.
+  - type: input
+    id: version
+    attributes:
+      label: Local Tuber version
+      description: Look in the Settings footer. Include the previous version if you upgraded.
+      placeholder: "0.6.8 to 0.7.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Which edition did you try?
+      options:
+        - Windows installer
+        - Windows portable ZIP
+        - Portable to installed
+        - Installed to portable
+        - Other build
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and streaming setup
+      placeholder: "Windows 11, OBS Browser Source, direct microphone"
+  - type: dropdown
+    id: area
+    attributes:
+      label: What did you test?
+      multiple: true
+      options:
+        - Installation or first launch
+        - Upgrading an existing profile
+        - Backup, restore or importing a folder
+        - Audio or overlay
+        - Presets, effects or hotkeys
+        - Actions or integrations
+        - Accessibility or performance
+        - Other
+  - type: textarea
+    id: experience
+    attributes:
+      label: What happened?
+      description: Describe what you tried, what you expected and what you saw. Was anything missing or different after restarting?
+    validations:
+      required: true
+  - type: textarea
+    id: repeat
+    attributes:
+      label: Can you reproduce it?
+      description: If something went wrong, share the shortest steps you know. Mention whether it also happens with Pixel and the default effects.

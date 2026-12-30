@@ -147,7 +147,10 @@ jobs:
         run: |
           mkdir packages
           case "$RUNNER_OS" in
-            Windows) cp windows/*-setup.exe windows/*-portable.zip packages/ ;;
+            Windows)
+              version=$(node -p "require(process.env.GITHUB_WORKSPACE + '/package.json').version")
+              cp "windows/Local-Tuber_${version}_x64-setup.exe" "windows/Local-Tuber_${version}_x64-portable.zip" packages/
+              ;;
             macOS) cp dmg/*.dmg packages/ ;;
             Linux) cp deb/*.deb appimage/*.AppImage packages/ ;;
           esac

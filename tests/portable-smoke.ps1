@@ -1,8 +1,9 @@
+param([string]$PreviousZip)
 $ErrorActionPreference = 'Stop'
 if (Get-Process -Name local-tuber -ErrorAction SilentlyContinue) { throw 'Close Local Tuber before this test.' }
 $repo = Split-Path $PSScriptRoot
 $version = (Get-Content -Raw "$repo/package.json" | ConvertFrom-Json).version
-$zip = "$repo/src-tauri/target/release/bundle/windows/Local Tuber_${version}_x64-portable.zip"
+$zip = "$repo/src-tauri/target/release/bundle/windows/Local-Tuber_${version}_x64-portable.zip"
 $temp = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))
 $folder = Join-Path $temp.FullName 'Portable test'
 function Get-InstalledProfileHashes {
@@ -38,21 +39,31 @@ function Test-PortableLaunch($folder) {
     return (Get-Content -Raw "$folder/Data/presets.json" | ConvertFrom-Json).presets[0].id
 }
 $before = @(Get-InstalledProfileHashes) -join ','
-Expand-Archive -LiteralPath $zip -DestinationPath $folder
+$initial = if ($PreviousZip) { $PreviousZip } else { $zip }
+Expand-Archive -LiteralPath $initial -DestinationPath $folder
 foreach ($file in 'LocalTuber.portable','LICENSE.txt','PIXEL.md','notices/THIRD-PARTY.txt','notices/README.txt') {
     if (!(Test-Path -LiteralPath "$folder/$file")) { throw "Missing $file" }
 }
 if (Test-Path -LiteralPath "$folder/Data") { throw 'Portable package contains profile data' }
 $id = Test-PortableLaunch $folder
 if (Test-Path -LiteralPath "$folder/Data/Backups") { throw 'Unexpected fresh profile backup' }
-# Simulate the previous release before unpacking a new build over this isolated profile.
-Set-Content -LiteralPath "$folder/Data/profile-version" -Value '0.6.7' -Encoding ascii
+if ($PreviousZip) {
+    $previous = (Get-Item "$folder/local-tuber.exe").VersionInfo.FileVersion
+    if ([version]$previous -ge [version]$version) { throw 'Expected an earlier portable build' }
+    Write-Output "Testing portable upgrade from $previous to $version"
+} else {
+    Write-Output "Simulating upgrade using the $version executable"
+    Set-Content -LiteralPath "$folder/Data/profile-version" -Value '0.6.8' -Encoding ascii
+}
 $moved = Join-Path $temp.FullName 'Moved portable'
 for ($i = 0; ; $i++) {
     try { Rename-Item -LiteralPath $folder -NewName 'Moved portable'; break }
     catch { if ($i -ge 20) { throw }; Start-Sleep -Milliseconds 500 }
 }
 Expand-Archive -LiteralPath $zip -DestinationPath $moved -Force
+if ((Get-Item "$moved/local-tuber.exe").VersionInfo.FileVersion -notin @($version, "$version.0")) {
+    throw 'Wrong executable after portable upgrade'
+}
 if (!$id -or (Test-PortableLaunch $moved) -ne $id) { throw 'Lost portable preset after moving and updating' }
 if ((@(Get-InstalledProfileHashes) -join ',') -ne $before) { throw 'Installed profile changed' }
 $backup = "$moved/Data/Backups/Before-$version.ltbackup"

@@ -1,7 +1,7 @@
 # Local Tuber
 
-[![Development status · Preview](https://img.shields.io/badge/status-preview-ff0066)](#installation)
-[![Version 0.6.8](https://img.shields.io/badge/version-0.6.8-00ffff)](CHANGELOG.md)
+[![Development status · Beta](https://img.shields.io/badge/status-beta-ff0066)](#installation)
+[![Version 0.7.0](https://img.shields.io/badge/version-0.7.0-00ffff)](CHANGELOG.md)
 [![Licence · MIT](https://img.shields.io/badge/licence-MIT-555b70)](LICENSE)
 [![GitHub Actions checks](https://github.com/uptimeZERO/local-tuber/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/uptimeZERO/local-tuber/actions/workflows/checks.yml)
 
@@ -43,14 +43,16 @@ I wanted something I could run alongside a game and a stream without giving up p
 
 ## Installation
 
-**Windows x64 is the tested preview.** macOS and Linux packages are experimental. Local Tuber and your streaming software need to run on the same computer.
+**Trying the beta?** [Pick a short test and share feedback](docs/beta.md). We’re especially interested in upgrading an existing setup and moving between the installed and portable editions.
 
-Look for a preview on [GitHub Releases](https://github.com/uptimeZERO/local-tuber/releases). If there’s no release for your platform yet, sign in to GitHub, open [Checks](https://github.com/uptimeZERO/local-tuber/actions/workflows/checks.yml), choose a successful **main** run for the version you want and download the matching ZIP under **Artifacts**. Extract it first. These test downloads expire after 14 days. You can also [build from source](#building-from-source).
+**Windows x64 is the beta target.** macOS and Linux packages are experimental. Local Tuber and your streaming software need to run on the same computer.
+
+Look for the 0.7.0 pre-release on [GitHub Releases](https://github.com/uptimeZERO/local-tuber/releases). If there’s no release for your platform yet, sign in to GitHub, open [Checks](https://github.com/uptimeZERO/local-tuber/actions/workflows/checks.yml), choose a successful **main** run for the version you want and download the matching ZIP under **Artifacts**. Extract it first. These test downloads expire after 14 days. You can also [build from source](#building-from-source).
 
 | System                        | Package                              | How to install                                                                                                                                                                                                                |
 | ----------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows x64, installed        | `Local Tuber_0.6.8_x64-setup.exe`    | Run the installer, then open **Local Tuber** from the Start menu.                                                                                                                                                             |
-| Windows x64, portable         | `Local Tuber_0.6.8_x64-portable.zip` | Extract everything into a writable folder and run `local-tuber.exe`. Keep `LocalTuber.portable` beside it.                                                                                                                    |
+| Windows x64, installed        | `Local-Tuber_0.7.0_x64-setup.exe`    | Run the installer, then open **Local Tuber** from the Start menu.                                                                                                                                                             |
+| Windows x64, portable         | `Local-Tuber_0.7.0_x64-portable.zip` | Extract everything into a writable folder and run `local-tuber.exe`. Keep `LocalTuber.portable` beside it.                                                                                                                    |
 | macOS, Apple Silicon or Intel | `.dmg` for your chip                 | Check **About This Mac** for your chip, open the matching disk image and drag **Local Tuber** into Applications. Preview builds use ad hoc signing. If macOS blocks the app, wait for a notarised build or build from source. |
 | Linux x64, Debian or Ubuntu   | `.deb`                               | Open the package in your software installer so it can install dependencies. The reference build uses Ubuntu 24.04.                                                                                                            |
 | Linux x64, AppImage           | `.AppImage`                          | In the file properties, allow execution as a program, then launch it. On Ubuntu 24.04 you may need `libfuse2t64`.                                                                                                             |
