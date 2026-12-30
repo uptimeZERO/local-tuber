@@ -238,8 +238,9 @@ pub fn remember(window: &Window) {
     }
 }
 pub fn save(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-    let root = app.path().app_data_dir()?;
-    let mut tmp = tempfile::NamedTempFile::new_in(&root)?;
+    let profile = app.state::<crate::profile::Profile>();
+    let root = &profile.0;
+    let mut tmp = tempfile::NamedTempFile::new_in(root)?;
     serde_json::to_writer(&mut tmp, &*app.state::<Mutex<Windows>>().lock().unwrap())?;
     tmp.persist(root.join("windows.json"))?;
     Ok(())

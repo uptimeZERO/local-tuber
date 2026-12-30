@@ -173,7 +173,7 @@ struct Worker {
     backoff: u64,
 }
 fn credential(port: u16) -> keyring::Result<keyring::Entry> {
-    keyring::Entry::new("app.localtuber.desktop", &format!("obs-{port}"))
+    keyring::Entry::new(crate::profile::credential_service(), &format!("obs-{port}"))
 }
 impl Worker {
     fn reset(&mut self) {
@@ -461,7 +461,7 @@ pub fn launch(
     thresholds: Thresholds,
     mut settings: Settings,
 ) -> tauri::Result<()> {
-    let path = app.path().app_data_dir()?.join("audio.json");
+    let path = app.state::<crate::profile::Profile>().0.join("audio.json");
     settings.thresholds = thresholds;
     let panel = Panel {
         settings,

@@ -1,7 +1,7 @@
 # Local Tuber
 
 [![Development status · Preview](https://img.shields.io/badge/status-preview-ff0066)](#installation)
-[![Version 0.6.6](https://img.shields.io/badge/version-0.6.6-00ffff)](CHANGELOG.md)
+[![Version 0.6.7](https://img.shields.io/badge/version-0.6.7-00ffff)](CHANGELOG.md)
 [![Licence · MIT](https://img.shields.io/badge/licence-MIT-555b70)](LICENSE)
 [![GitHub Actions checks](https://github.com/uptimeZERO/local-tuber/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/uptimeZERO/local-tuber/actions/workflows/checks.yml)
 
@@ -47,12 +47,15 @@ I wanted something I could run alongside a game and a stream without giving up p
 
 Look for a preview on [GitHub Releases](https://github.com/uptimeZERO/local-tuber/releases). If there’s no release for your platform yet, sign in to GitHub, open [Checks](https://github.com/uptimeZERO/local-tuber/actions/workflows/checks.yml), choose a successful **main** run for the version you want and download the matching ZIP under **Artifacts**. Extract it first. These test downloads expire after 14 days. You can also [build from source](#building-from-source).
 
-| System                        | Package                           | How to install                                                                                                                                                                                                                |
-| ----------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows x64                   | `Local Tuber_0.6.6_x64-setup.exe` | Run the installer, then open **Local Tuber** from the Start menu. The preview is unsigned and uses Microsoft Edge WebView2.                                                                                                   |
-| macOS, Apple Silicon or Intel | `.dmg` for your chip              | Check **About This Mac** for your chip, open the matching disk image and drag **Local Tuber** into Applications. Preview builds use ad hoc signing. If macOS blocks the app, wait for a notarised build or build from source. |
-| Linux x64, Debian or Ubuntu   | `.deb`                            | Open the package in your software installer so it can install dependencies. The reference build uses Ubuntu 24.04.                                                                                                            |
-| Linux x64, AppImage           | `.AppImage`                       | In the file properties, allow execution as a program, then launch it. On Ubuntu 24.04 you may need `libfuse2t64`.                                                                                                             |
+| System                        | Package                              | How to install                                                                                                                                                                                                                |
+| ----------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Windows x64, installed        | `Local Tuber_0.6.7_x64-setup.exe`    | Run the installer, then open **Local Tuber** from the Start menu.                                                                                                                                                             |
+| Windows x64, portable         | `Local Tuber_0.6.7_x64-portable.zip` | Extract everything into a writable folder and run `local-tuber.exe`. Keep `LocalTuber.portable` beside it.                                                                                                                    |
+| macOS, Apple Silicon or Intel | `.dmg` for your chip                 | Check **About This Mac** for your chip, open the matching disk image and drag **Local Tuber** into Applications. Preview builds use ad hoc signing. If macOS blocks the app, wait for a notarised build or build from source. |
+| Linux x64, Debian or Ubuntu   | `.deb`                               | Open the package in your software installer so it can install dependencies. The reference build uses Ubuntu 24.04.                                                                                                            |
+| Linux x64, AppImage           | `.AppImage`                          | In the file properties, allow execution as a program, then launch it. On Ubuntu 24.04 you may need `libfuse2t64`.                                                                                                             |
+
+Both Windows downloads are unsigned and require Microsoft Edge WebView2. Windows may show an unknown publisher warning. Close one edition before opening the other. The portable copy starts with its own profile, even if you already use the installed app.
 
 Check the [package hashes](docs/release.md#verify-the-download) and [platform requirements](CONTRIBUTING.md#native-packages) before installing. If a build fails verification, discard it and download a fresh copy.
 
@@ -220,6 +223,7 @@ Use **Settings → Action builder** to copy a command or request body for your o
 - **Motion.** Desktop controls follow the system’s reduced motion preference. **Disable motion** in Effects controls avatar animation separately.
 - **Minimising.** The desktop preview, thumbnails and meter displays stop updating. Your audio input, live overlay, hotkeys and automation keep running. Preview animations restart when you restore the window.
 - **Quitting.** If an overlay is connected, choose **Cancel** to stay running or **Quit** to disconnect it. Capture resumes on launch if it was running at shutdown. Choose **Stop capture** or **Disconnect** before quitting to leave it off.
+- **Portable updates.** Close the app and extract the new ZIP into the same folder. Keep `Data` when replacing files or moving to another PC. Check the selected audio device after moving. The portable edition saves remembered OBS passwords separately in Windows Credential Manager on that PC.
 - **Updating.** Check your version in the Settings footer. [Back up your data](#backup-and-recovery), close the app and install the new build. Refresh any browser source left open during the update once to load the new renderer.
 
 ## Privacy
@@ -248,11 +252,12 @@ Local Tuber measures volume on your computer. It does not record or transmit mic
 
 Quit Local Tuber before copying or restoring files. Back up the **whole** folder, including `media`, so presets keep their artwork. Keep the backup private. It can contain integration settings and client permissions.
 
-| System  | App data folder                                                                    |
-| ------- | ---------------------------------------------------------------------------------- |
-| Windows | `%APPDATA%\app.localtuber.desktop`                                                 |
-| macOS   | `~/Library/Application Support/app.localtuber.desktop`                             |
-| Linux   | `$XDG_DATA_HOME/app.localtuber.desktop` or `~/.local/share/app.localtuber.desktop` |
+| System           | App data folder                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| Windows portable | `Data` beside `local-tuber.exe`. You can omit the `WebView2` cache from backups.   |
+| Windows          | `%APPDATA%\app.localtuber.desktop`                                                 |
+| macOS            | `~/Library/Application Support/app.localtuber.desktop`                             |
+| Linux            | `$XDG_DATA_HOME/app.localtuber.desktop` or `~/.local/share/app.localtuber.desktop` |
 
 If a settings file is damaged, Local Tuber preserves the original with a unique `.invalid` extension. The startup notice names the affected files. Close the app, keep a copy of the current folder, then restore a known good backup under the original names. Reopen Local Tuber and check artwork, input selection and hotkeys before going live.
 

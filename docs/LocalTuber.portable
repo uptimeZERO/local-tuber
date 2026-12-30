@@ -1,0 +1,4 @@
+Keep this marker beside local-tuber.exe. Without it Local Tuber opens the installed profile.
+Extract the entire archive into a writable folder before launching. Requires Microsoft Edge WebView2.
+Close Local Tuber before moving or updating. Keep your Data folder private and preserve it when updating.
+OBS passwords stay in Windows Credential Manager. Check audio devices after moving to another PC.

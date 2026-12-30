@@ -80,6 +80,12 @@ jobs:
           lipo "$executable" -verify_arch "$EXPECTED_ARCH"
           plutil -extract NSMicrophoneUsageDescription raw "$plist"
           codesign --verify --deep --strict "$app"
+      - name: Stage and test production Windows downloads
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./scripts/package-windows.ps1
+          ./tests/portable-smoke.ps1
       - name: Build unbundled smoke test executable
         if: runner.os == 'Windows'
         shell: pwsh
@@ -140,7 +146,7 @@ jobs:
         run: |
           mkdir packages
           case "$RUNNER_OS" in
-            Windows) cp nsis/*-setup.exe packages/ ;;
+            Windows) cp windows/*-setup.exe windows/*-portable.zip packages/ ;;
             macOS) cp dmg/*.dmg packages/ ;;
             Linux) cp deb/*.deb appimage/*.AppImage packages/ ;;
           esac

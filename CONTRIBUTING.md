@@ -33,7 +33,7 @@ The **Checks** workflow runs on pushes, pull requests and manual dispatch. Each 
 
 ### Windows
 
-The installer uses NSIS and the app uses WebView2. The smoke suite builds a separate executable with local debugging enabled after packaging. The current artifact contains the installer and notices. For 1.0, plan for two unsigned Windows x64 downloads, the installer and a portable ZIP. Stage both from the production build before compiling the smoke executable. SignPath is a post-1.0 goal.
+The installer uses NSIS and the app uses WebView2. After `npm run tauri:build`, run `./scripts/package-windows.ps1` in PowerShell to stage the unsigned installer, portable ZIP and SHA-256 manifest in `src-tauri/target/release/bundle/windows`. Close Local Tuber and run `./tests/portable-smoke.ps1` to check the extracted ZIP. CI stages both production downloads before compiling the separate smoke executable with debugging enabled. SignPath is a post-1.0 goal.
 
 ### macOS
 

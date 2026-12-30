@@ -2,7 +2,7 @@
 
 A successful build produces a test artifact. Keep the GitHub release in draft until the checks for each advertised platform pass. The [workflow](../.github/workflows/checks.yml) has read-only repository access.
 
-For 1.0, Windows x64 is the stable target. Plan for an unsigned NSIS installer and an unsigned portable ZIP. State this next to both downloads. Defer SignPath until after 1.0 and wait for eligibility before applying. Use GitHub Actions for macOS and Linux build and package checks. Label those targets experimental and identify untested behaviour explicitly.
+For 1.0, Windows x64 is the stable target. Provide the unsigned NSIS installer and portable ZIP. State this next to both downloads. Defer SignPath until after 1.0 and wait for eligibility before applying. Use GitHub Actions for macOS and Linux build and package checks. Label those targets experimental and identify untested behaviour explicitly.
 
 ## Choose the build
 
@@ -15,7 +15,7 @@ For 1.0, Windows x64 is the stable target. Plan for an unsigned NSIS installer a
 
 See GitHub’s instructions for [downloading an artifact](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) and [managing a draft release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
 
-Extract each ZIP into its own empty folder. In that folder, verify every file against the bundled `SHA256SUMS` before installing. On Linux use `sha256sum -c SHA256SUMS`. On macOS use `shasum -a 256 -c SHA256SUMS`. In Windows PowerShell use the following.
+Extract the outer GitHub Actions artifact into an empty folder. Leave the portable ZIP intact until you verify the downloads against `SHA256SUMS` before installing. On Linux use `sha256sum -c SHA256SUMS`. On macOS use `shasum -a 256 -c SHA256SUMS`. In Windows PowerShell use the following.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -49,6 +49,6 @@ Record pass, fail or untested with the operating system, architecture, package h
 
 ## Stage on GitHub
 
-Create a draft targeting the tested commit. Use a version tag such as `v0.6.6` and mark preview builds as pre-releases. Copy the relevant changelog entry, supported systems, signing status, known issues and upgrade guidance. For Windows 1.0, attach the setup EXE and portable ZIP separately. Include notices in each distribution. Generate and attach a SHA-256 manifest covering the final downloads. Download the draft assets and verify their hashes and any inner manifests. Hold publication for maintainer approval.
+Create a draft targeting the tested commit. Use a version tag such as `v0.6.7` and mark preview builds as pre-releases. Copy the relevant changelog entry, supported systems, signing status, known issues and upgrade guidance. For Windows 1.0, attach the setup EXE and portable ZIP separately. Include notices in each distribution. Generate and attach a SHA-256 manifest covering the final downloads. Download the draft assets and verify their hashes and any inner manifests. Hold publication for maintainer approval.
 
 For 1.0, also complete the [release definition](../PNGTuber-Plan.md#release-definition) and remove preview labels only for verified platforms. Keep unsupported targets out of the advertised downloads.

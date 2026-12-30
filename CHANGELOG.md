@@ -1,5 +1,9 @@
 # Local Tuber release notes
 
+## 0.6.7 · Preview
+
+Windows x64 now offers an unsigned installer and a portable ZIP. Extract the whole ZIP to a writable folder and run `local-tuber.exe`. Keep the marker file and the `Data` folder with the app when moving or updating it. The portable edition has separate settings, artwork and OBS credentials. Saved passwords stay on the original PC.
+
 ## 0.6.6 · Preview
 
 **Windows x64** is the tested desktop target. **macOS** on Apple Silicon and Intel and **Linux x64** packages are experimental. This is a preview for testing before 1.0.

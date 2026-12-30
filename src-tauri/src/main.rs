@@ -7,6 +7,7 @@ mod library;
 mod lifecycle;
 mod mic;
 mod obs;
+mod profile;
 mod server;
 use server::{Feed, Snapshot};
 use std::sync::{Arc, Mutex};
@@ -134,6 +135,15 @@ fn main() {
     if std::env::args_os().nth(1).is_some_and(|a| a == "--control") {
         control::cli();
     }
+    #[cfg(windows)]
+    if let Err(error) = profile::prepare() {
+        rfd::MessageDialog::new()
+            .set_title("Local Tuber")
+            .set_level(rfd::MessageLevel::Error)
+            .set_description(format!("Cannot open the portable profile. Extract the complete ZIP to a writable folder and check access to Data.\n\n{error}"))
+            .show();
+        return;
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(w) = app.get_webview_window("main").map(|w| w.as_ref().window()) {
@@ -142,7 +152,8 @@ fn main() {
         }))
         .setup(|app| {
             let feed = tokio::sync::watch::channel(Snapshot::default()).0;
-            let root = app.path().app_data_dir()?;
+            let root = profile::root(app)?;
+            app.manage(profile::Profile(root.clone()));
             let mut recovery = lifecycle::Recovery::default();
             lifecycle::init(app.handle(), &root, &mut recovery)?;
             let settings = audio::Settings::load(&root.join("audio.json"), &mut recovery)?;
