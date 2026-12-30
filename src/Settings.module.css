@@ -329,3 +329,40 @@
 .copyField p {
   color: var(--audio);
 }
+
+.backup {
+  overflow-wrap: anywhere;
+}
+.backup h1:focus {
+  outline: none;
+}
+.backupCard {
+  margin: 15px 0;
+  background: #1b1e29;
+  border: 1px solid #353a4a;
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+.backup p + button,
+.backupCard .buttons,
+.backup p + h2 {
+  margin-top: 14px;
+}
+.backup .secondary {
+  color: #eff3fa;
+  background: var(--secondary);
+}
+.backup [role="status"] {
+  color: var(--audio);
+  user-select: text;
+}
+.backup .check {
+  margin-top: 10px;
+}
+.backup select {
+  width: 154px;
+}
+
+.backupCard .buttons {
+  justify-content: flex-start;
+}

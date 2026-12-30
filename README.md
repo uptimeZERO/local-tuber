@@ -1,7 +1,7 @@
 # Local Tuber
 
 [![Development status · Preview](https://img.shields.io/badge/status-preview-ff0066)](#installation)
-[![Version 0.6.7](https://img.shields.io/badge/version-0.6.7-00ffff)](CHANGELOG.md)
+[![Version 0.6.8](https://img.shields.io/badge/version-0.6.8-00ffff)](CHANGELOG.md)
 [![Licence · MIT](https://img.shields.io/badge/licence-MIT-555b70)](LICENSE)
 [![GitHub Actions checks](https://github.com/uptimeZERO/local-tuber/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/uptimeZERO/local-tuber/actions/workflows/checks.yml)
 
@@ -49,13 +49,13 @@ Look for a preview on [GitHub Releases](https://github.com/uptimeZERO/local-tube
 
 | System                        | Package                              | How to install                                                                                                                                                                                                                |
 | ----------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows x64, installed        | `Local Tuber_0.6.7_x64-setup.exe`    | Run the installer, then open **Local Tuber** from the Start menu.                                                                                                                                                             |
-| Windows x64, portable         | `Local Tuber_0.6.7_x64-portable.zip` | Extract everything into a writable folder and run `local-tuber.exe`. Keep `LocalTuber.portable` beside it.                                                                                                                    |
+| Windows x64, installed        | `Local Tuber_0.6.8_x64-setup.exe`    | Run the installer, then open **Local Tuber** from the Start menu.                                                                                                                                                             |
+| Windows x64, portable         | `Local Tuber_0.6.8_x64-portable.zip` | Extract everything into a writable folder and run `local-tuber.exe`. Keep `LocalTuber.portable` beside it.                                                                                                                    |
 | macOS, Apple Silicon or Intel | `.dmg` for your chip                 | Check **About This Mac** for your chip, open the matching disk image and drag **Local Tuber** into Applications. Preview builds use ad hoc signing. If macOS blocks the app, wait for a notarised build or build from source. |
 | Linux x64, Debian or Ubuntu   | `.deb`                               | Open the package in your software installer so it can install dependencies. The reference build uses Ubuntu 24.04.                                                                                                            |
 | Linux x64, AppImage           | `.AppImage`                          | In the file properties, allow execution as a program, then launch it. On Ubuntu 24.04 you may need `libfuse2t64`.                                                                                                             |
 
-Both Windows downloads are unsigned and require Microsoft Edge WebView2. Windows may show an unknown publisher warning. Close one edition before opening the other. The portable copy starts with its own profile, even if you already use the installed app.
+Both Windows downloads are unsigned and require Microsoft Edge WebView2. Windows may show an unknown publisher warning. Close one edition before opening the other. The portable copy starts with its own profile. To [bring your existing setup across](#backup-and-recovery), choose **Import settings** on the first screen or open **Settings → Backups** anytime.
 
 Check the [package hashes](docs/release.md#verify-the-download) and [platform requirements](CONTRIBUTING.md#native-packages) before installing. If a build fails verification, discard it and download a fresh copy.
 
@@ -250,7 +250,16 @@ Local Tuber measures volume on your computer. It does not record or transmit mic
 
 ### Backup and recovery
 
-Quit Local Tuber before copying or restoring files. Back up the **whole** folder, including `media`, so presets keep their artwork. Keep the backup private. It can contain integration settings and client permissions.
+Choose **Settings → Backups → Export backup** to save a single `.ltbackup` file. It contains your artwork, preset libraries, active selection, audio and detection settings, shortcuts, overlay port, UI scale and client permissions. Keep it private. The archive is unencrypted. Passwords, tokens, token hashes, window positions and temporary actions stay out of it.
+
+**Moving from portable to installed?** Close the portable app. Open the installed app and choose **Import settings** in the setup guide or **Settings → Backups → Import from folder**. Select the portable `Data` folder. You can go the other way by selecting the installed data folder listed below. To move between computers, copy your exported file and choose **Restore backup**.
+
+1. Review the incoming settings. Matching presets with identical content are reused. Other presets in your library stay available.
+2. For a name conflict, **Overwrite** updates the existing preset wherever it’s used. **Keep both** adds a copy such as **Glow (imported)**. Imported globals and hotkeys follow the copy. For a shortcut conflict, choose which binding to keep.
+3. Choose **Restore & restart** to apply the changes. This briefly interrupts the overlay and clears temporary actions. The incoming app settings and client list replace yours. Export first if you want a recovery copy.
+4. Check your input device, reconnect OBS if needed and enable capture, hotkeys and integrations when ready. Existing client tokens stop working. Use **Create token** beside each imported client in **Settings → Integrations** and update your automation apps.
+
+Local Tuber saves an automatic backup in `Backups` under the data folder before upgrading an existing profile. Normal launches, imports, edits and deletions don’t trigger automatic backups. Close the app before copying raw data files.
 
 | System           | App data folder                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------- |
@@ -259,9 +268,7 @@ Quit Local Tuber before copying or restoring files. Back up the **whole** folder
 | macOS            | `~/Library/Application Support/app.localtuber.desktop`                             |
 | Linux            | `$XDG_DATA_HOME/app.localtuber.desktop` or `~/.local/share/app.localtuber.desktop` |
 
-If a settings file is damaged, Local Tuber preserves the original with a unique `.invalid` extension. The startup notice names the affected files. Close the app, keep a copy of the current folder, then restore a known good backup under the original names. Reopen Local Tuber and check artwork, input selection and hotkeys before going live.
-
-A file backup doesn’t include an OBS password saved in the system credential store or the original tokens held by automation clients. On a new computer, reconnect OBS and create replacement tokens for any clients that need them.
+If a settings file is damaged, Local Tuber preserves the original with a unique `.invalid` extension. The startup notice names the affected files. Close the app, keep a copy of the current folder, then reopen Local Tuber and use **Restore backup** with a known good archive. Check artwork, input selection and hotkeys before going live.
 
 ## Building from source
 

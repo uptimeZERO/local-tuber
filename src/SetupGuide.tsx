@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { useLayoutEffect, useRef, ViewTransition } from "react";
 import type { PanelState } from "./Audio";
 import { navigate, Reveal } from "./Interface";
@@ -27,8 +28,14 @@ function Instructions({
       return (
         <>
           Keep Pixel or use <b>Replace</b> below the preview to choose Idle and Speaking artwork.
-          Try <b>Test speaking</b> to see the change privately. Replacing artwork also updates your
-          live overlay.
+          Try <b>Test speaking</b> privately. Replacing artwork updates your live overlay. Already
+          set up?{" "}
+          <button
+            className={css.restore}
+            onClick={() => void invoke("open_settings", { backup: true })}
+          >
+            Import settings
+          </button>
         </>
       );
     case 1:

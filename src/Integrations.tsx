@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { navigate, Reveal, useConfirmation } from "./Interface";
 import css from "./Settings.module.css";
 
-type Client = { id: string; name: string; audio: boolean };
+type Client = { id: string; name: string; audio: boolean; pending?: boolean };
 export type Access = {
   executable: string | null;
   enabled: boolean;
@@ -121,6 +121,14 @@ export function Integrations({
                     <strong>{c.name}</strong>
                     <p>Presets and actions{c.audio ? " · Microphone mute" : ""}</p>
                   </div>
+                  {c.pending && (
+                    <button
+                      disabled={busy}
+                      onClick={() => void change({ type: "issue", id: c.id })}
+                    >
+                      Create token
+                    </button>
+                  )}
                   <button
                     className={css.remove}
                     disabled={busy}

@@ -37,10 +37,10 @@ struct Client {
     id: String,
     name: String,
     audio: bool,
-    digest: [u8; 32],
+    digest: Option<[u8; 32]>,
 }
 #[derive(Clone, Default, Serialize, Deserialize)]
-struct Config {
+pub(crate) struct Config {
     enabled: bool,
     clients: Vec<Client>,
 }
@@ -51,37 +51,75 @@ pub enum Change {
     Enable { enabled: bool },
     Add { name: String, audio: bool },
     Revoke { id: String },
+    Issue { id: String },
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct Permission {
+    pub name: String,
+    pub audio: bool,
+}
+
+impl Client {
+    fn issue(&mut self) -> String {
+        let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+        self.digest = Some(Sha256::digest(token.as_bytes()).into());
+        token
+    }
 }
 impl Config {
+    fn add(&mut self, name: &str, audio: bool) -> Result<&mut Client, &'static str> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 48 || name.chars().any(char::is_control) {
+            return Err("Enter a client name of 1 to 48 characters.");
+        }
+        if self.clients.len() >= 32 {
+            return Err("Revoke an unused client first.");
+        }
+        if self
+            .clients
+            .iter()
+            .any(|c| c.name.to_lowercase() == name.to_lowercase())
+        {
+            return Err("Choose a different client name.");
+        }
+
+        self.clients.push(Client {
+            id: Uuid::new_v4().to_string(),
+            name: name.into(),
+            audio,
+            digest: None,
+        });
+        Ok(self.clients.last_mut().unwrap())
+    }
+    pub(crate) fn permissions(&self) -> Vec<Permission> {
+        self.clients
+            .iter()
+            .map(|c| Permission {
+                name: c.name.clone(),
+                audio: c.audio,
+            })
+            .collect()
+    }
+    pub(crate) fn restored(clients: &[Permission]) -> anyhow::Result<Self> {
+        let mut result = Self::default();
+        for client in clients {
+            result
+                .add(&client.name, client.audio)
+                .map_err(anyhow::Error::msg)?;
+        }
+        Ok(result)
+    }
     fn update(&mut self, change: Change) -> Result<Option<String>, &'static str> {
         match change {
             Change::Enable { enabled } => self.enabled = enabled,
-            Change::Add { name, audio } => {
-                let name = name.trim();
-                if name.is_empty()
-                    || name.chars().count() > 48
-                    || name.chars().any(char::is_control)
-                {
-                    return Err("Enter a client name of 1 to 48 characters.");
-                }
-                if self.clients.len() >= 32 {
-                    return Err("Revoke an unused client first.");
-                }
-                if self
+            Change::Add { name, audio } => return Ok(Some(self.add(&name, audio)?.issue())),
+            Change::Issue { id } => {
+                let client = self
                     .clients
-                    .iter()
-                    .any(|c| c.name.to_lowercase() == name.to_lowercase())
-                {
-                    return Err("Choose a different client name.");
-                }
-                let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
-                self.clients.push(Client {
-                    id: Uuid::new_v4().to_string(),
-                    name: name.into(),
-                    audio,
-                    digest: Sha256::digest(token.as_bytes()).into(),
-                });
-                return Ok(Some(token));
+                    .iter_mut()
+                    .find(|c| c.id == id && c.digest.is_none())
+                    .ok_or("Select an imported client without a token.")?;
+                return Ok(Some(client.issue()));
             }
             Change::Revoke { id } => self.clients.retain(|c| c.id != id),
             Change::Read => {}
@@ -104,7 +142,7 @@ impl Config {
         let digest: [u8; 32] = Sha256::digest(token.as_bytes()).into();
         self.clients
             .iter()
-            .find(|c| self.enabled && c.digest == digest)
+            .find(|c| self.enabled && c.digest == Some(digest))
             .ok_or(StatusCode::UNAUTHORIZED)
     }
 }
@@ -222,7 +260,7 @@ pub fn integrations(window: tauri::WebviewWindow, change: Change) -> Result<Valu
     let clients = config
         .clients
         .iter()
-        .map(|c| json!({"name":c.name,"audio":c.audio,"id":c.id}))
+        .map(|c| json!({"name":c.name,"audio":c.audio,"id":c.id,"pending":c.digest.is_none()}))
         .collect::<Vec<_>>();
     let executable = std::env::current_exe().ok();
     Ok(
@@ -434,6 +472,23 @@ mod tests {
         let saved = serde_json::to_string(&config).unwrap();
         assert!(!saved.contains(&token));
         let mut restored: Config = serde_json::from_str(&saved).unwrap();
+        let mut imported = Config::restored(&restored.permissions()).unwrap();
+        imported.enabled = true;
+        assert!(imported.authorize(&headers).is_err());
+        let issued_id = imported.clients[0].id.clone();
+        let fresh = imported
+            .update(Change::Issue {
+                id: issued_id.clone(),
+            })
+            .unwrap()
+            .unwrap();
+        assert!(imported.update(Change::Issue { id: issued_id }).is_err());
+        let mut fresh_headers = headers.clone();
+        fresh_headers.insert(
+            header::AUTHORIZATION,
+            format!("Bearer {fresh}").parse().unwrap(),
+        );
+        assert!(imported.authorize(&fresh_headers).is_ok());
         let client = restored.authorize(&headers).unwrap();
         assert!(!client.audio);
         let id = client.id.clone();

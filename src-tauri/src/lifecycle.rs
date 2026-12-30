@@ -101,7 +101,7 @@ impl Placement {
 pub struct Windows {
     main: Option<Placement>,
     settings: Option<Placement>,
-    scale: Option<u16>,
+    pub(crate) scale: Option<u16>,
 }
 impl Windows {
     fn slot(&mut self, label: &str) -> &mut Option<Placement> {
@@ -116,7 +116,7 @@ impl Windows {
     }
 }
 
-fn valid_scale(p: u16) -> bool {
+pub(crate) fn valid_scale(p: u16) -> bool {
     (70..=150).contains(&p) && p.is_multiple_of(10)
 }
 

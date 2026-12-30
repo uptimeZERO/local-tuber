@@ -49,6 +49,6 @@ Record pass, fail or untested with the operating system, architecture, package h
 
 ## Stage on GitHub
 
-Create a draft targeting the tested commit. Use a version tag such as `v0.6.7` and mark preview builds as pre-releases. Copy the relevant changelog entry, supported systems, signing status, known issues and upgrade guidance. For Windows 1.0, attach the setup EXE and portable ZIP separately. Include notices in each distribution. Generate and attach a SHA-256 manifest covering the final downloads. Download the draft assets and verify their hashes and any inner manifests. Hold publication for maintainer approval.
+Create a draft targeting the tested commit. Use a version tag such as `v0.6.8` and mark preview builds as pre-releases. Copy the relevant changelog entry, supported systems, signing status, known issues and upgrade guidance. For Windows 1.0, attach the setup EXE and portable ZIP separately. Include notices in each distribution. Generate and attach a SHA-256 manifest covering the final downloads. Download the draft assets and verify their hashes and any inner manifests. Hold publication for maintainer approval.
 
 For 1.0, also complete the [release definition](../PNGTuber-Plan.md#release-definition) and remove preview labels only for verified platforms. Keep unsupported targets out of the advertised downloads.

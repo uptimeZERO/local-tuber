@@ -1,4 +1,6 @@
 import { useEffect, useState, useRef, ViewTransition } from "react";
+import { Backup } from "./Backup";
+import { listen } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { ActionBuilder } from "./ActionBuilder";
@@ -137,7 +139,15 @@ function SettingsFooter() {
   );
 }
 export function Settings() {
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(location.hash === "#settings-backup" ? 3 : 0);
+  useEffect(() => {
+    const stop = listen("open-backup", () => {
+      if (page !== 3) navigate(() => setPage(3), 3 - page);
+    });
+    return () => {
+      void stop.then((fn) => fn());
+    };
+  }, [page]);
   // Have the actual content ready when the carousel captures its incoming view.
   const library = useLibrary();
   const [access, setAccess] = useState<Access>();
@@ -150,7 +160,7 @@ export function Settings() {
   return (
     <main className={css.settings}>
       <Segments
-        items={["Hotkeys", "Integrations", "Action builder"]}
+        items={["Hotkeys", "Integrations", "Action builder", "Backups"]}
         index={page}
         select={(index) => navigate(() => setPage(index), index - page)}
       />
@@ -158,6 +168,8 @@ export function Settings() {
         <section key={page}>
           {page === 0 ? (
             <Hotkeys library={library} />
+          ) : page === 3 ? (
+            <Backup />
           ) : !access ? (
             <p role="status">{problem || "Loading clients..."}</p>
           ) : page === 1 ? (

@@ -44,6 +44,9 @@ foreach ($file in 'LocalTuber.portable','LICENSE.txt','PIXEL.md','notices/THIRD-
 }
 if (Test-Path -LiteralPath "$folder/Data") { throw 'Portable package contains profile data' }
 $id = Test-PortableLaunch $folder
+if (Test-Path -LiteralPath "$folder/Data/Backups") { throw 'Unexpected fresh profile backup' }
+# Simulate the previous release before unpacking a new build over this isolated profile.
+Set-Content -LiteralPath "$folder/Data/profile-version" -Value '0.6.7' -Encoding ascii
 $moved = Join-Path $temp.FullName 'Moved portable'
 for ($i = 0; ; $i++) {
     try { Rename-Item -LiteralPath $folder -NewName 'Moved portable'; break }
@@ -52,4 +55,12 @@ for ($i = 0; ; $i++) {
 Expand-Archive -LiteralPath $zip -DestinationPath $moved -Force
 if (!$id -or (Test-PortableLaunch $moved) -ne $id) { throw 'Lost portable preset after moving and updating' }
 if ((@(Get-InstalledProfileHashes) -join ',') -ne $before) { throw 'Installed profile changed' }
+$backup = "$moved/Data/Backups/Before-$version.ltbackup"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zipFile = [IO.Compression.ZipFile]::OpenRead($backup)
+try {
+    $reader = [IO.StreamReader]::new($zipFile.GetEntry('manifest.json').Open())
+    try { $snapshot = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+    if ($snapshot.book.presets[0].id -ne $id) { throw 'Upgrade backup lost preset' }
+} finally { $zipFile.Dispose() }
 Write-Output "Portable launch, relocation, update and profile isolation passed in $moved"

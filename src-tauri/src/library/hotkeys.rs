@@ -31,8 +31,8 @@ pub struct Binding {
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Config {
-    enabled: bool,
-    bindings: Vec<Binding>,
+    pub(super) enabled: bool,
+    pub(super) bindings: Vec<Binding>,
 }
 
 impl Book {
@@ -44,7 +44,7 @@ impl Book {
 }
 
 impl Config {
-    fn validate(&self, book: &Book) -> Result<HashMap<Shortcut, Binding>, String> {
+    pub(super) fn validate(&self, book: &Book) -> Result<HashMap<Shortcut, Binding>, String> {
         let mut requested = HashMap::new();
         for binding in &self.bindings {
             let key = binding
@@ -287,15 +287,25 @@ pub fn save_hotkeys(
 }
 
 #[tauri::command]
-pub async fn open_settings(app: AppHandle) -> Result<(), String> {
+pub async fn open_settings(app: AppHandle, backup: Option<bool>) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("settings") {
+        if backup == Some(true) {
+            let _ = window.emit("open-backup", ());
+        }
         let _ = window.unminimize();
         return window.set_focus().map_err(|e| e.to_string());
     }
     let builder = WebviewWindowBuilder::new(
         &app,
         "settings",
-        WebviewUrl::App("index.html#settings".into()),
+        WebviewUrl::App(
+            if backup == Some(true) {
+                "index.html#settings-backup"
+            } else {
+                "index.html#settings"
+            }
+            .into(),
+        ),
     )
     .title("Local Tuber · Settings")
     .inner_size(660., 670.)

@@ -154,6 +154,7 @@ fn main() {
             let feed = tokio::sync::watch::channel(Snapshot::default()).0;
             let root = profile::root(app)?;
             app.manage(profile::Profile(root.clone()));
+            library::backup::init(app, &root)?;
             let mut recovery = lifecycle::Recovery::default();
             lifecycle::init(app.handle(), &root, &mut recovery)?;
             let settings = audio::Settings::load(&root.join("audio.json"), &mut recovery)?;
@@ -210,6 +211,9 @@ fn main() {
                     api.prevent_close()
                 }
             }
+            WindowEvent::Destroyed if window.label() == "settings" => {
+                library::backup::close_settings(window.app_handle())
+            }
             WindowEvent::Destroyed if window.label() == "main" => {
                 if let Some(settings) = window.get_webview_window("settings") {
                     let _ = settings.destroy();
@@ -225,6 +229,7 @@ fn main() {
             control::integrations,
             control::test_control,
             status,
+            library::backup::backup,
             library::pick_media,
             library::library_state,
             library::edit_preset,
@@ -240,10 +245,11 @@ fn main() {
         .expect("Could not start Local Tuber")
         .run(|app, event| match event {
             tauri::RunEvent::ExitRequested { api, .. }
-                if app
-                    .get_webview_window("main")
-                    .map(|w| w.as_ref().window())
-                    .is_some_and(|w| protect_close(&w)) =>
+                if !library::backup::restarting(app)
+                    && app
+                        .get_webview_window("main")
+                        .map(|w| w.as_ref().window())
+                        .is_some_and(|w| protect_close(&w)) =>
             {
                 api.prevent_exit();
             }
@@ -255,8 +261,8 @@ fn main() {
                     control::shutdown(app);
                     library::hotkeys::shutdown(app);
                     app.state::<audio::Audio>().shutdown();
-                    let _ = state.library.flush(None);
-                    let _ = lifecycle::save(app);
+                    let saved = state.library.flush(None).is_ok() && lifecycle::save(app).is_ok();
+                    library::backup::finish(app, saved);
                 }
             }
             _ => {}

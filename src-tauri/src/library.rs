@@ -415,6 +415,7 @@ impl Book {
 }
 
 pub mod actions;
+pub mod backup;
 pub mod hotkeys;
 struct Store {
     queue: actions::Queue,

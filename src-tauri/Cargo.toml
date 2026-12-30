@@ -1,6 +1,6 @@
 [package]
 name = "local-tuber"
-version = "0.6.7"
+version = "0.6.8"
 edition = "2021"
 authors = ["uptimeZERO_"]
 license = "MIT"
@@ -36,6 +36,8 @@ keyring = { version = "3", features = ["windows-native", "apple-native", "sync-s
 tower = { version = "0.5", features = ["util"] }
 tauri-plugin-global-shortcut = "2"
 open = "5"
+zip = { version = "4", default-features = false }
+anyhow = "1"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

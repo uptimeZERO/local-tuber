@@ -55,6 +55,16 @@ impl Default for Settings {
     }
 }
 impl Settings {
+    pub(crate) fn for_restore(mut self) -> anyhow::Result<Self> {
+        anyhow::ensure!(
+            self.version == 1 && self.port > 0 && self.thresholds.valid(),
+            "Invalid audio settings."
+        );
+        self.enabled = false;
+        self.remember = false;
+        self.thresholds = Thresholds::default();
+        Ok(self)
+    }
     pub fn load(path: &Path, recovery: &mut crate::lifecycle::Recovery) -> std::io::Result<Self> {
         Ok(recovery
             .read(path, |bytes| {

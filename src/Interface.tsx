@@ -110,7 +110,7 @@ export function Reveal({ show, children }: { show: boolean; children: ReactNode 
 type Confirmation = {
   title: string;
   message: string;
-  action: "Quit" | "Run test" | "Revoke" | "Remove" | "Delete" | "Reset";
+  action: "Quit" | "Run test" | "Revoke" | "Remove" | "Delete" | "Reset" | "Restore & restart";
   apply: () => void | Promise<boolean>;
 };
 

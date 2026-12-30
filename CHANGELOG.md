@@ -1,5 +1,12 @@
 # Local Tuber release notes
 
+## 0.6.8 · Preview
+
+- Save your setup as a single `.ltbackup` file in **Settings → Backups**. Move between installed and portable editions directly from another data folder, including from the first setup screen.
+- Review duplicate presets and shortcut conflicts before applying changes. Choose **Keep both** or **Overwrite** without losing unrelated presets.
+- Restores restart the app with audio capture, hotkeys and integrations off. Review your input and issue fresh tokens for imported clients. Backups exclude passwords and tokens.
+- Existing profiles get an automatic backup before application upgrades. A failed restore rolls back changes.
+
 ## 0.6.7 · Preview
 
 Windows x64 now offers an unsigned installer and a portable ZIP. Extract the whole ZIP to a writable folder and run `local-tuber.exe`. Keep the marker file and the `Data` folder with the app when moving or updating it. The portable edition has separate settings, artwork and OBS credentials. Saved passwords stay on the original PC.

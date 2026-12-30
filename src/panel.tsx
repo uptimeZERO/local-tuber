@@ -483,7 +483,7 @@ function Panel() {
     </main>
   );
 }
-const settings = location.hash === "#settings";
+const settings = location.hash === "#settings" || location.hash === "#settings-backup";
 if (settings) {
   document.getElementById("splash")?.remove();
   document.getElementById("root")!.inert = false;
