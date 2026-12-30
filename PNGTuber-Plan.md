@@ -156,9 +156,19 @@ With compilation stopped, median B1 desktop meter intervals were 20.1 ms with in
 - [ ] **Windows verification before 1.0.** Repeat the full Windows run with automatic preview suspension and investigate the meter timing difference under matched conditions. Keep macOS and Linux experimental with GitHub Actions build and package checks for now. Track hands-on checks separately from Windows release readiness.
 - [x] **0.6.6 — Documentation and GitHub release preparation.** Refresh the [showcase and installation guide](README.md), separate the [automation reference](docs/automation.md), document recovery and prepare [release notes](CHANGELOG.md), licences, acknowledgements, checksums and a [release checklist](docs/release.md).
 - [ ] **0.6.7 — Windows portable edition and packaging.** Build an unsigned NSIS installer and a separate portable ZIP from the same production Windows x64 build. Include licences and notices with each and publish SHA-256 hashes for both. Stage the production executable before CI builds the debug-enabled smoke executable.
+- [ ] **0.6.8 — Complete backups and migration.** Add Backup & Restore to Settings and a first-run import shortcut. Support moving between portable and installed editions in either direction.
+- [ ] **0.7.0 — Public beta.** Gather feedback on both Windows packages, upgrades and restoring real profiles before the stable release.
 - [ ] **1.0.0 — First stable release.** Verify both unsigned Windows downloads against the release definition below. Explain the unsigned publisher warning and checksum verification on the download page. Signing is deferred until after 1.0.
 
 **Proposed portable behaviour.** Extract the ZIP into a writable folder and run `local-tuber.exe`. Keep settings, presets and imported artwork in a sibling `Data` folder. Ship a portable marker and an empty profile, never a developer profile. Leave installed app data untouched. Give a clear error for a read-only folder. Keep OBS passwords out of the ZIP and separate from installed credentials. Document the WebView2 dependency, machine-specific inputs and what to preserve when updating.
+
+**Backup & Restore (0.6.8).** Export the whole profile as a versioned `.ltbackup` ZIP with a manifest. Restore from that archive or a data folder the user selects. Use the same import flow for both, without scanning the computer or asking users to pick individual categories.
+
+- Include artwork, all three preset libraries, active selections, audio input and detection settings, hotkeys, UI scale, overlay port and integration client names and permissions. Exclude OBS passwords, tokens and token digests, window positions and temporary actions. Validate devices and require explicit reactivation of capture, hotkeys and integrations. Require fresh credentials for imported connections.
+- Preview the app-wide settings that will change and merge the preset libraries, preserving unrelated presets. Match trimmed names case-insensitively within each type. Reuse identical matches after resolving dependencies. Keep the built-in Default effect immutable.
+- For each conflicting name, offer **Overwrite** or **Keep both**, with an optional choice to apply to remaining conflicts. Overwrite retains the destination ID and shows which existing globals and hotkeys will be affected. Keep both assigns a fresh ID and appends ` (imported)`, then ` (imported 2)` and so on. Shorten the base name as needed to fit 48 characters.
+- Resolve characters and effects before globals, then map imported selections and hotkeys to the chosen IDs. Never overwrite by ID alone. Flag shortcut conflicts for explicit resolution before enabling bindings.
+- Validate the archive, media and references before confirmation. Stage changes and roll back any failed write. Cancellation leaves the profile untouched. Retain automatic backups only for application upgrades, once per profile before the new version first modifies existing data. Keep manual export available anytime.
 
 **0.6.6 release readiness.** Installed the unsigned Windows preview with settings preserved and verified the live overlay, bundled notices and extracted ZIP checksums. Cargo metadata and npm inventories cover Windows, Linux and both Mac architectures. Before promoting the experimental targets, review the 15 flagged objc2 workspace entries against the Apple SDK terms, inspect bundled Linux media libraries and verify installation, audio, transparent WebM, credentials and accessibility on those systems. Only Windows was installed locally. No tag or release has been published.
 
@@ -187,7 +197,7 @@ With compilation stopped, median B1 desktop meter intervals were 20.1 ms with in
 
 **0.6.0 Windows checks.** An isolated build recovered four malformed files, reported a missing microphone without activating another device and retried an occupied overlay port. A second launch focused the minimised window. Both normal bounds and maximisation survived a restart. Closing with a live overlay allowed Escape or Quit, including with Settings open. Without an overlay the app closed directly. Monitor removal has unit coverage. Physical display changes, mixed DPI, live capture shutdown and other operating systems still need hands-on checks.
 
-**Scope review.** Evaluate optional tray support, launch at login, portable backup and restore, and privacy-preserving update notifications separately. Keep normal use independent of a tray, online service or mandatory update checks.
+**Scope review.** Evaluate optional tray support, launch at login and privacy-preserving update notifications separately. Keep normal use independent of a tray, online service or mandatory update checks.
 
 ### After 1.0 · Windows code signing
 
