@@ -20,7 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      artifact: ${{ steps.bundle.outputs.artifact-id }}
+      downloads: ${{ steps.installer.outputs.artifact-id }},${{ steps.portable.outputs.artifact-id }}
+      metadata: ${{ steps.metadata.outputs.artifact-id }}
     permissions:
       actions: read
       contents: read
@@ -35,11 +36,29 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release.mjs prepare
-      - id: bundle
+      - id: installer
         uses: actions/upload-artifact@v7
         with:
-          name: windows-release-${{ github.run_attempt }}
-          path: release-files/
+          path: release-files/*-unsigned-installer.zip
+          archive: false
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
+      - id: portable
+        uses: actions/upload-artifact@v7
+        with:
+          path: release-files/*-portable.zip
+          archive: false
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
+      - id: metadata
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-release-metadata-${{ github.run_attempt }}
+          path: |
+            release-files/SHA256SUMS
+            release-files/notes.md
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -60,7 +79,15 @@ jobs:
           node-version: 24
       - uses: actions/download-artifact@v8
         with:
-          artifact-ids: ${{ needs.prepare.outputs.artifact }}
+          artifact-ids: ${{ needs.prepare.outputs.downloads }}
+          skip-decompress: true
+          digest-mismatch: error
+          merge-multiple: true
+          path: release-files
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.metadata }}
+          digest-mismatch: error
           merge-multiple: true
           path: release-files
       - name: Create draft and verify uploaded files

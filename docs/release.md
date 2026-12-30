@@ -2,7 +2,7 @@
 
 A successful build produces a test artifact. Keep the GitHub release in draft until the checks for each advertised platform pass. The [workflow](../.github/workflows/checks.yml) has read-only repository access.
 
-For 1.0, Windows x64 is the stable target. Provide the unsigned NSIS installer and portable ZIP. State this next to both downloads. Defer SignPath until after 1.0 and wait for eligibility before applying. Use GitHub Actions for macOS and Linux build and package checks. Label those targets experimental and identify untested behaviour explicitly.
+For 1.0, Windows x64 is the stable target. Provide separate ZIPs for the unsigned NSIS installer and the portable edition. State this next to both downloads. Defer SignPath until after 1.0 and wait for eligibility before applying. Use GitHub Actions for macOS and Linux build and package checks. Label those targets experimental and identify untested behaviour explicitly.
 
 ## Prepare a Windows draft
 
@@ -12,7 +12,7 @@ For 1.0, Windows x64 is the stable target. Provide the unsigned NSIS installer a
 
 The [release workflow](../.github/workflows/release.yml) derives the tag from `package.json`. Versions starting with `0.` are marked as pre-releases. It selects the latest matching **Checks** run triggered by a push or manual dispatch in this repository. The branch and commit must match. The summary links to the source run. No version entry, personal access token or local build is needed.
 
-The first job verifies both Windows files against the CI manifest, writes a two-file `SHA256SUMS` and converts relative changelog links to GitHub links pinned to the commit. Its workflow artifact also includes `notes.md` for review. Only the draft job receives repository write access. It attaches the installer, portable ZIP and checksums, then downloads all three again to compare their contents. Nothing is published automatically.
+The first job verifies the two Windows ZIPs against their artifact digests and the CI manifest, writes a two-file `SHA256SUMS` and converts relative changelog links to GitHub links pinned to the commit. The run lists each ZIP separately and groups `notes.md` and `SHA256SUMS` in a metadata artifact. Only the draft job receives repository write access. It attaches both ZIPs and the checksums, then downloads all three again to compare their contents. Nothing is published automatically.
 
 ### If preparation stops
 
@@ -21,7 +21,7 @@ The first job verifies both Windows files against the CI manifest, writes a two-
 - **Existing tag or release.** The workflow leaves it alone. Inspect GitHub Releases for an existing or partially uploaded draft before retrying. If verification failed, keep it unpublished until the assets have been checked.
 - **Write denied.** Check the repository’s Actions permissions and tag protection rules. Preview mode still works with read access.
 
-To exercise both jobs locally with simulated GitHub requests, run `node tests/release-check.mjs`. Set `TUBER_RELEASE_FIXTURE` to the extracted Windows Checks artifact directory to use real packages.
+To exercise both jobs locally with simulated GitHub requests, run `node tests/release-check.mjs`. Set `TUBER_RELEASE_FIXTURE` to a directory containing both original Windows ZIPs and `SHA256SUMS` to use real packages.
 
 ## Choose the build
 
@@ -36,7 +36,7 @@ For a single Windows release download, save the package and `SHA256SUMS` from th
 
 See GitHub’s instructions for [downloading an artifact](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts) and [managing a draft release](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
 
-Extract the outer GitHub Actions artifact into an empty folder. Leave the portable ZIP intact until you verify the downloads against `SHA256SUMS` before installing. On Linux use `sha256sum -c SHA256SUMS`. On macOS use `shasum -a 256 -c SHA256SUMS`. In Windows PowerShell use the following.
+Checks lists each ZIP separately. Download the matching manifest and verify the ZIPs before extraction. For a complete Linux set use `sha256sum -c *-SHA256SUMS`. For one Mac architecture use `shasum -a 256 -c *-SHA256SUMS` with just that architecture’s manifest in the directory. In Windows PowerShell use the following.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
@@ -72,8 +72,8 @@ Record pass, fail or untested with the operating system, architecture, package h
 
 Use these steps if the automated draft is unavailable or a release needs different platforms.
 
-For 0.7.0, select the two Windows downloads listed in the changelog. Generate a fresh `SHA256SUMS` covering just those final files. The Actions manifest also covers standalone notices, so copying it alone would leave missing files. Use absolute links to the tested revision for the [tester guide](beta.md), backup instructions and checksum steps in the release description. Check that the [feedback form](../.github/ISSUE_TEMPLATE/beta-feedback.yml) is available on the default branch before inviting testers.
+For 0.7.0, select the two Windows downloads listed in the changelog. Generate a fresh `SHA256SUMS` covering just those final files. Each ZIP contains the licence and notices. Use absolute links to the tested revision for the [tester guide](beta.md), backup instructions and checksum steps in the release description. Check that the [feedback form](../.github/ISSUE_TEMPLATE/beta-feedback.yml) is available on the default branch before inviting testers.
 
-Create a draft targeting the tested commit. Use a version tag such as `v0.7.0` and mark preview builds as pre-releases. Copy the relevant changelog entry, supported systems, signing status, known issues and upgrade guidance. For the Windows beta and 1.0, attach the setup EXE and portable ZIP separately. Include notices in each distribution. Generate and attach a SHA-256 manifest covering the final downloads. Download the draft assets and verify their hashes and any inner manifests. Hold publication for maintainer approval.
+Create a draft targeting the tested commit. Use a version tag such as `v0.7.0` and mark preview builds as pre-releases. Copy the relevant changelog entry, supported systems, signing status, known issues and upgrade guidance. For the Windows beta and 1.0, attach the unsigned installer ZIP and portable ZIP separately. Include notices in each distribution. Generate and attach a SHA-256 manifest covering the final downloads. Download the draft assets and verify their hashes and any inner manifests. Hold publication for maintainer approval.
 
 For 1.0, also complete the [release definition](../PNGTuber-Plan.md#release-definition) and remove preview labels only for verified platforms. Keep unsupported targets out of the advertised downloads.

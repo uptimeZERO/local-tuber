@@ -1,15 +1,7 @@
 // Offline exercise of both jobs. No GitHub token or network access.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { checksRun, metadata, releaseNotes, run } from "../scripts/release.mjs";
@@ -44,44 +36,43 @@ assert.throws(
   () => checksRun([{ ...checks, conclusion: "failure" }, checks], repo, "main", sha),
   /fix Checks/,
 );
-assert.equal(
-  releaseNotes("[A](README.md#here) [B](https://example.org)", repo, sha),
-  "[A](https://github.com/" + repo + "/blob/" + sha + "/README.md#here) [B](https://example.org)\n",
+const notes = releaseNotes("[A](README.md#here) [B](https://example.org)", repo, sha);
+assert(notes.includes("Unsigned installer") && notes.includes("Portable"));
+assert(
+  notes.includes(
+    "[A](https://github.com/" + repo + "/blob/" + sha + "/README.md#here) [B](https://example.org)",
+  ),
 );
 
 const root = process.cwd();
 const temp = mkdtempSync(join(tmpdir(), "tuber-release-"));
 const { version, tag, files } = metadata();
 const assets = [...files, "SHA256SUMS"];
+assert.deepEqual(
+  files,
+  ["unsigned-installer", "portable"].map(
+    (kind) => "Local-Tuber_" + version + "_x64-" + kind + ".zip",
+  ),
+);
+const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const downloads = assets.map((name) => {
+  if (process.env.TUBER_RELEASE_FIXTURE)
+    return readFileSync(resolve(root, process.env.TUBER_RELEASE_FIXTURE, name));
+  if (name === "SHA256SUMS")
+    return Buffer.from(files.map((file) => digest(file) + " *" + file).join("\r\n"));
+  return Buffer.from(name);
+});
+const artifacts = assets.map((name, id) => ({
+  name,
+  id,
+  expired: false,
+  digest: "sha256:" + digest(downloads[id]),
+}));
 let tags = [],
   draft,
   corrupt = false;
 const gh = (...args) => {
   const [command, endpoint] = args;
-  if (command === "run") {
-    assert.deepEqual(args, [
-      "run",
-      "download",
-      "42",
-      "--name",
-      "Local-Tuber-Windows-x64",
-      "--dir",
-      "checks-artifact",
-    ]);
-    if (process.env.TUBER_RELEASE_FIXTURE) {
-      cpSync(resolve(root, process.env.TUBER_RELEASE_FIXTURE), "checks-artifact", {
-        recursive: true,
-      });
-      return;
-    }
-    mkdirSync("checks-artifact");
-    const sums = [...files, "LICENSE"].map((file) => {
-      writeFileSync(join("checks-artifact", file), file);
-      return createHash("sha256").update(file).digest("hex") + " *" + file;
-    });
-    writeFileSync("checks-artifact/SHA256SUMS", sums.join("\r\n"));
-    return;
-  }
   if (command === "release") {
     assert.equal(endpoint, "create");
     assert.equal(args[2], tag);
@@ -102,6 +93,9 @@ const gh = (...args) => {
     return "https://github.com/" + repo + "/releases/draft";
   }
   assert.equal(command, "api");
+  if (endpoint.endsWith("actions/runs/42/artifacts?per_page=100"))
+    return JSON.stringify({ artifacts });
+  if (endpoint.endsWith("/zip")) return downloads[Number(endpoint.split("/").at(-2))];
   if (endpoint.includes("actions/workflows/checks.yml/runs?head_sha=" + sha))
     return JSON.stringify({ workflow_runs: [checks] });
   if (endpoint.endsWith("matching-refs/tags/" + tag)) return JSON.stringify(tags);
@@ -124,7 +118,18 @@ try {
     cpSync(path, join(temp, path));
   }
   process.chdir(temp);
+  artifacts[0].expired = true;
+  assert.throws(() => run("prepare", env, gh), /Expected one current Checks artifact/);
+  artifacts[0].expired = false;
+  rmSync("release-files", { recursive: true });
+  const original = downloads[0];
+  downloads[0] = Buffer.from("changed");
+  assert.throws(() => run("prepare", env, gh), /Artifact digest mismatch/);
+  downloads[0] = original;
+  rmSync("release-files", { recursive: true });
   run("prepare", env, gh);
+  for (const [i, file] of files.entries())
+    assert.deepEqual(readFileSync(join("release-files", file)), downloads[i]);
   assert(!draft);
   assert.deepEqual(readdirSync("release-files").sort(), [...assets, "notes.md"].sort());
   const sums = readFileSync("release-files/SHA256SUMS", "utf8");

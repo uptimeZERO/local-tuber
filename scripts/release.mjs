@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const read = (path) => readFileSync(path, "utf8").replaceAll("\r\n", "\n");
@@ -33,7 +33,7 @@ export function metadata() {
   );
   const notes = entry.slice(1).join("\n").trim();
   assert(notes, "Add release notes to CHANGELOG.md");
-  const files = ["setup.exe", "portable.zip"].map(
+  const files = ["unsigned-installer.zip", "portable.zip"].map(
     (suffix) => "Local-Tuber_" + version + "_x64-" + suffix,
   );
   const readme = read("README.md");
@@ -80,11 +80,17 @@ export function checksRun(runs, repo, branch, sha) {
 
 export function releaseNotes(notes, repo, sha) {
   return (
+    "### Choose one Windows x64 download\n\n" +
+    "- **Unsigned installer** — Extract the ZIP and run the setup EXE for a Start menu shortcut and a standard Windows installation.\n" +
+    "- **Portable** — Extract the whole ZIP into a writable folder and run `local-tuber.exe` without installing. Keep the `Data` folder with the app when moving or updating it.\n\n" +
+    "Both builds are unsigned and require Microsoft Edge WebView2. Windows may show an unknown publisher warning.\n\n" +
+    "### Release notes\n\n" +
     notes.replace(
       /\]\((?![a-z]+:|#|\/)([^)]+)\)/gi,
       (_, path) =>
         "](https://github.com/" + repo + "/blob/" + sha + "/" + path.replace(/^\.\//, "") + ")",
-    ) + "\n"
+    ) +
+    "\n"
   );
 }
 
@@ -105,12 +111,23 @@ export function run(mode, env, gh) {
     const query =
       "actions/workflows/checks.yml/runs?head_sha=" + sha + "&branch=" + encodeURIComponent(branch);
     const run = checksRun(api(query).workflow_runs, repo, branch, sha);
-    const source = "checks-artifact";
     console.log("Using " + run.html_url);
-    gh("run", "download", String(run.id), "--name", "Local-Tuber-Windows-x64", "--dir", source);
-    const checksums = verifiedManifest(source, files);
+    const { artifacts } = api("actions/runs/" + run.id + "/artifacts?per_page=100");
     mkdirSync(output);
-    for (const file of files) copyFileSync(join(source, file), join(output, file));
+    // Checks uploads raw files. Preserve the ZIP bytes rather than extracting their contents.
+    for (const file of [...files, manifest]) {
+      const matches = artifacts.filter((a) => a.name === file && !a.expired);
+      assert.equal(matches.length, 1, "Expected one current Checks artifact for " + file);
+      const [artifact] = matches;
+      const bytes = gh("api", "repos/" + repo + "/actions/artifacts/" + artifact.id + "/zip");
+      assert.equal(
+        "sha256:" + hash(bytes),
+        artifact.digest,
+        "Artifact digest mismatch for " + file,
+      );
+      writeFileSync(join(output, file), bytes);
+    }
+    const checksums = verifiedManifest(output, files);
     writeFileSync(sums, checksums);
     writeFileSync(noteFile, body);
     appendFileSync(

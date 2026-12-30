@@ -10,7 +10,7 @@ Use [CONTRIBUTING.md](../../../CONTRIBUTING.md) for prerequisites and the isolat
 ## Protect the production downloads
 
 1. For an agreed version change, check the root package entries in `package.json` and `package-lock.json`, the `local-tuber` package in `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`. Match package names when editing lockfiles. Unrelated dependencies can have the same version. Check the README badge, filenames and changelog.
-2. From the root, run `npm run tauri:build` with production configuration. Check the generated third-party notices. Immediately run `./scripts/package-windows.ps1` in PowerShell. This stages the installer, portable ZIP and hashes in `src-tauri/target/release/bundle/windows/`.
+2. From the root, run `npm run tauri:build` with production configuration. Check the generated third-party notices. Immediately run `./scripts/package-windows.ps1` in PowerShell. This stages separate unsigned installer and portable ZIPs with hashes in `src-tauri/target/release/bundle/windows/`. Keep each ZIP intact when passing it between workflows.
 3. Verify the staged hashes and run `./tests/portable-smoke.ps1` with Local Tuber closed. The script extracts the ZIP, opens a fresh profile, moves it and simulates an upgrade. It checks the upgrade backup and installed JSON files. A genuine previous-version upgrade is a separate check.
 4. Stage both downloads before compiling the unbundled smoke executable. That build overwrites `src-tauri/target/release/local-tuber.exe` and enables remote debugging. If build provenance is uncertain, rebuild both production downloads. Never package the smoke executable or a working profile.
 

@@ -29,13 +29,13 @@ Run `npm run tauri:build` on the target OS. Tauri merges the matching `src-tauri
 | macOS 15 Intel | x64           | `dmg/*.dmg`                           |
 | Ubuntu 24.04   | x64           | `deb/*.deb` and `appimage/*.AppImage` |
 
-The **Checks** workflow runs on pushes, pull requests and manual dispatch. Each successful job uploads its own installers and `SHA256SUMS` for 14 days. Download from the run's **Artifacts** section and extract the ZIP before checking hashes. Use `Get-FileHash -Algorithm SHA256` on Windows, `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum -c SHA256SUMS` on Linux. These are test artifacts. The workflow has read-only repository access and publishes no releases.
+The **Checks** workflow runs on pushes, pull requests and manual dispatch. Under **Artifacts**, choose the Windows installer or portable ZIP, the Debian or AppImage ZIP, or the disk image ZIP for your Mac architecture. Each download includes its own notices. [Check the hashes](docs/release.md#verify-the-download) before extracting. Windows uses `SHA256SUMS`. Mac and Linux checksum filenames include the platform and architecture. Checks has read-only repository access and retains test artifacts for 14 days.
 
 ### Windows
 
 For a real portable upgrade check, pass `-PreviousZip` to `./tests/portable-smoke.ps1` with a trusted, verified older Local Tuber portable ZIP. The test runs both executables. Without this option it simulates a previous profile version using the current executable.
 
-The installer uses NSIS and the app uses WebView2. After `npm run tauri:build`, run `./scripts/package-windows.ps1` in PowerShell to stage the unsigned installer, portable ZIP and SHA-256 manifest in `src-tauri/target/release/bundle/windows`. Close Local Tuber and run `./tests/portable-smoke.ps1` to check the extracted ZIP. CI stages both production downloads before compiling the separate smoke executable with debugging enabled. SignPath is a post-1.0 goal.
+The installer uses NSIS and the app uses WebView2. After `npm run tauri:build`, run `./scripts/package-windows.ps1` in PowerShell to stage the unsigned installer ZIP, portable ZIP and SHA-256 manifest in `src-tauri/target/release/bundle/windows`. Close Local Tuber and run `./tests/portable-smoke.ps1` to check the extracted ZIP. CI stages both production downloads before compiling the separate smoke executable with debugging enabled. SignPath is a post-1.0 goal.
 
 ### macOS
 

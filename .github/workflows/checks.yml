@@ -141,28 +141,48 @@ jobs:
               if (!$app.WaitForExit(3000)) { $app.Kill() }
             }
           }
-      - name: Collect installers and checksums
+      - name: Stage one download per package format
+        id: downloads
         shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
         working-directory: src-tauri/target/release/bundle
         run: |
           mkdir packages
+          version=$(node -p "require(process.env.GITHUB_WORKSPACE + '/package.json').version")
+          base="Local-Tuber_${version}_${RUNNER_OS}-${ARCH}"
+          sums="$base-SHA256SUMS"
+          notices=("$GITHUB_WORKSPACE/LICENSE" "$GITHUB_WORKSPACE/PIXEL.md" "$GITHUB_WORKSPACE"/src-tauri/notices/*.txt)
           case "$RUNNER_OS" in
             Windows)
-              version=$(node -p "require(process.env.GITHUB_WORKSPACE + '/package.json').version")
-              cp "windows/Local-Tuber_${version}_x64-setup.exe" "windows/Local-Tuber_${version}_x64-portable.zip" packages/
+              first="Local-Tuber_${version}_x64-unsigned-installer.zip"
+              second="Local-Tuber_${version}_x64-portable.zip"
+              sums=SHA256SUMS
+              cp "windows/$first" "windows/$second" "windows/$sums" packages/
               ;;
-            macOS) cp dmg/*.dmg packages/ ;;
-            Linux) cp deb/*.deb appimage/*.AppImage packages/ ;;
+            macOS)
+              first="$base-dmg.zip"
+              zip -j -0 "packages/$first" dmg/*.dmg "${notices[@]}"
+              ;;
+            Linux)
+              first="$base-debian.zip"
+              second="$base-appimage.zip"
+              zip -j -0 "packages/$first" deb/*.deb "${notices[@]}"
+              zip -j -0 "packages/$second" appimage/*.AppImage "${notices[@]}"
+              ;;
           esac
-          cp "$GITHUB_WORKSPACE/LICENSE" "$GITHUB_WORKSPACE/PIXEL.md" "$GITHUB_WORKSPACE"/src-tauri/notices/*.txt packages/
           cd packages
+          for file in *.zip; do unzip -tq "$file"; done
           if [[ "$RUNNER_OS" == macOS ]]; then
-            shasum -a 256 -- * > SHA256SUMS
-            shasum -a 256 -c SHA256SUMS
+            shasum -a 256 -- *.zip > "$sums"
+            shasum -a 256 -c "$sums"
           else
-            sha256sum -- * > SHA256SUMS
-            sha256sum -c SHA256SUMS
+            if [[ "$RUNNER_OS" == Linux ]]; then sha256sum -- *.zip > "$sums"; fi
+            sha256sum -c "$sums"
           fi
+          echo "first=$first" >> "$GITHUB_OUTPUT"
+          echo "second=${second:-}" >> "$GITHUB_OUTPUT"
+          echo "sums=$sums" >> "$GITHUB_OUTPUT"
       - name: Test draft preparation offline with the packaged files
         if: runner.os == 'Windows'
         env:
@@ -170,8 +190,20 @@ jobs:
         run: node tests/release-check.mjs
       - uses: actions/upload-artifact@v7
         with:
-          name: Local-Tuber-${{ runner.os }}-${{ matrix.arch }}
-          path: src-tauri/target/release/bundle/packages/
+          path: src-tauri/target/release/bundle/packages/${{ steps.downloads.outputs.first }}
+          archive: false
           if-no-files-found: error
-          compression-level: 0
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: steps.downloads.outputs.second != ''
+        with:
+          path: src-tauri/target/release/bundle/packages/${{ steps.downloads.outputs.second }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          path: src-tauri/target/release/bundle/packages/${{ steps.downloads.outputs.sums }}
+          archive: false
+          if-no-files-found: error
           retention-days: 14
