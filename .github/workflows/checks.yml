@@ -82,10 +82,11 @@ jobs:
           plutil -extract NSMicrophoneUsageDescription raw "$plist"
           codesign --verify --deep --strict "$app"
       - name: Stage and test production Windows downloads
+        id: windows
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          ./scripts/package-windows.ps1
+          ./scripts/package-windows.ps1 -GitHubOutput $env:GITHUB_OUTPUT
           ./tests/portable-smoke.ps1
       - name: Build unbundled smoke test executable
         if: runner.os == 'Windows'
@@ -141,7 +142,8 @@ jobs:
               if (!$app.WaitForExit(3000)) { $app.Kill() }
             }
           }
-      - name: Stage one download per package format
+      - name: Stage macOS and Linux downloads
+        if: runner.os != 'Windows'
         id: downloads
         shell: bash
         env:
@@ -154,12 +156,6 @@ jobs:
           sums="$base-SHA256SUMS"
           notices=("$GITHUB_WORKSPACE/LICENSE" "$GITHUB_WORKSPACE/PIXEL.md" "$GITHUB_WORKSPACE"/src-tauri/notices/*.txt)
           case "$RUNNER_OS" in
-            Windows)
-              first="Local-Tuber_${version}_x64-unsigned-installer.zip"
-              second="Local-Tuber_${version}_x64-portable.zip"
-              sums=SHA256SUMS
-              cp "windows/$first" "windows/$second" "windows/$sums" packages/
-              ;;
             macOS)
               first="$base-dmg.zip"
               zip -j -0 "packages/$first" dmg/*.dmg "${notices[@]}"
@@ -177,33 +173,33 @@ jobs:
             shasum -a 256 -- *.zip > "$sums"
             shasum -a 256 -c "$sums"
           else
-            if [[ "$RUNNER_OS" == Linux ]]; then sha256sum -- *.zip > "$sums"; fi
+            sha256sum -- *.zip > "$sums"
             sha256sum -c "$sums"
           fi
-          echo "first=$first" >> "$GITHUB_OUTPUT"
-          echo "second=${second:-}" >> "$GITHUB_OUTPUT"
-          echo "sums=$sums" >> "$GITHUB_OUTPUT"
+          echo "first=packages/$first" >> "$GITHUB_OUTPUT"
+          echo "second=${second:+packages/$second}" >> "$GITHUB_OUTPUT"
+          echo "sums=packages/$sums" >> "$GITHUB_OUTPUT"
       - name: Test draft preparation offline with the packaged files
         if: runner.os == 'Windows'
         env:
-          TUBER_RELEASE_FIXTURE: src-tauri/target/release/bundle/packages
+          TUBER_RELEASE_FIXTURE: src-tauri/target/release/bundle/windows
         run: node tests/release-check.mjs
       - uses: actions/upload-artifact@v7
         with:
-          path: src-tauri/target/release/bundle/packages/${{ steps.downloads.outputs.first }}
+          path: src-tauri/target/release/bundle/${{ steps.windows.outputs.first || steps.downloads.outputs.first }}
           archive: false
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v7
-        if: steps.downloads.outputs.second != ''
+        if: runner.os == 'Windows' || steps.downloads.outputs.second != ''
         with:
-          path: src-tauri/target/release/bundle/packages/${{ steps.downloads.outputs.second }}
+          path: src-tauri/target/release/bundle/${{ steps.windows.outputs.second || steps.downloads.outputs.second }}
           archive: false
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v7
         with:
-          path: src-tauri/target/release/bundle/packages/${{ steps.downloads.outputs.sums }}
+          path: src-tauri/target/release/bundle/${{ steps.windows.outputs.sums || steps.downloads.outputs.sums }}
           archive: false
           if-no-files-found: error
           retention-days: 14

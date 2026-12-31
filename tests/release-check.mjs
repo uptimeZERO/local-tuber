@@ -33,8 +33,23 @@ for (const change of [
   assert.throws(() => checksRun([{ ...checks, ...change }], repo, "main", sha), /exact commit/);
 }
 assert.throws(
-  () => checksRun([{ ...checks, conclusion: "failure" }, checks], repo, "main", sha),
-  /fix Checks/,
+  () => checksRun([{ ...checks, status: "in_progress", conclusion: null }], repo, "main", sha),
+  /still in_progress/,
+);
+assert.throws(
+  () =>
+    checksRun([{ ...checks, conclusion: "failure" }, checks], repo, "main", sha, (id) => {
+      assert.equal(id, checks.id);
+      return [
+        {
+          name: "windows",
+          conclusion: "failure",
+          html_url: checks.html_url + "/job/123",
+          steps: [{ name: "Stage downloads", conclusion: "failure" }],
+        },
+      ];
+    }),
+  /windows \(failure\) at Stage downloads .*\/job\/123/,
 );
 const notes = releaseNotes("[A](README.md#here) [B](https://example.org)", repo, sha);
 assert(notes.includes("Unsigned installer") && notes.includes("Portable"));

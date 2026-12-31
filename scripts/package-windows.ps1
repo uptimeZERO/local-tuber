@@ -1,4 +1,5 @@
 # Run immediately after the production NSIS build, before any debug smoke build.
+param([string]$GitHubOutput)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $repo = Split-Path $PSScriptRoot
@@ -33,6 +34,24 @@ function Write-TuberPackage([string]$zip, [hashtable]$payload) {
     } finally {
         $archive.Dispose()
     }
+    # Verify the compressed payload while the production executable is still on disk.
+    $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        if ($archive.Entries.Count -ne $files.Count) { throw "Unexpected contents in $zip" }
+        foreach ($item in $files.GetEnumerator()) {
+            $stream = $archive.GetEntry($item.Key).Open()
+            try {
+                $actual = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash
+            } finally {
+                $stream.Dispose()
+            }
+            if ($actual -ne (Get-FileHash -LiteralPath $item.Value -Algorithm SHA256).Hash) {
+                throw "Invalid ZIP entry $($item.Key) in $zip"
+            }
+        }
+    } finally {
+        $archive.Dispose()
+    }
 }
 $portable = "$output/$base-portable.zip"
 $setup = "$output/$base-unsigned-installer.zip"
@@ -46,3 +65,11 @@ $lines = Get-FileHash -LiteralPath $setup, $portable -Algorithm SHA256 |
     ForEach-Object { "$($_.Hash.ToLowerInvariant())  $(Split-Path -Leaf $_.Path)" }
 [IO.File]::WriteAllText("$output/SHA256SUMS", ($lines -join "`n") + "`n", [Text.Encoding]::ASCII)
 Get-Content "$output/SHA256SUMS"
+if ($GitHubOutput) {
+    $paths = @(
+        "first=windows/$(Split-Path -Leaf $setup)"
+        "second=windows/$(Split-Path -Leaf $portable)"
+        'sums=windows/SHA256SUMS'
+    )
+    [IO.File]::AppendAllLines($GitHubOutput, [string[]]$paths)
+}

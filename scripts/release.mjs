@@ -62,7 +62,7 @@ export function verifiedManifest(dir, files) {
     .join("");
 }
 
-export function checksRun(runs, repo, branch, sha) {
+export function checksRun(runs, repo, branch, sha, jobsForRun) {
   const run = runs.find(
     (r) =>
       ["push", "workflow_dispatch"].includes(r.event) &&
@@ -71,10 +71,32 @@ export function checksRun(runs, repo, branch, sha) {
       r.head_sha === sha,
   );
   assert(run, "Run Checks on the default branch for this exact commit first.");
-  assert(
-    run.status === "completed" && run.conclusion === "success",
-    "Wait for or fix Checks before releasing: " + run.html_url,
-  );
+  if (run.status !== "completed") {
+    throw new Error(
+      "Checks is still " + run.status + ". Wait for it to finish, then retry: " + run.html_url,
+    );
+  }
+  if (run.conclusion !== "success") {
+    const failures = jobsForRun(run.id)
+      .filter(
+        (job) => job.conclusion && job.conclusion !== "success" && job.conclusion !== "skipped",
+      )
+      .map((job) => {
+        const step = job.steps?.find((s) => s.conclusion === "failure");
+        return (
+          job.name +
+          " (" +
+          job.conclusion +
+          ")" +
+          (step ? " at " + step.name : "") +
+          " " +
+          job.html_url
+        );
+      });
+    throw new Error(
+      ["Checks ended with " + run.conclusion + ". Review " + run.html_url, ...failures].join("\n"),
+    );
+  }
   return run;
 }
 
@@ -110,7 +132,13 @@ export function run(mode, env, gh) {
   if (mode === "prepare") {
     const query =
       "actions/workflows/checks.yml/runs?head_sha=" + sha + "&branch=" + encodeURIComponent(branch);
-    const run = checksRun(api(query).workflow_runs, repo, branch, sha);
+    const run = checksRun(
+      api(query).workflow_runs,
+      repo,
+      branch,
+      sha,
+      (id) => api("actions/runs/" + id + "/jobs").jobs,
+    );
     console.log("Using " + run.html_url);
     const { artifacts } = api("actions/runs/" + run.id + "/artifacts?per_page=100");
     mkdirSync(output);
